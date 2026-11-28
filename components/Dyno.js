@@ -14,7 +14,7 @@ const CH = {
 
 /** Chassis-free engine dyno: a full-throttle sweep from the ECU tables, played back as an inertia run with sound. */
 export default function Dyno({ core, build, version }) {
-  const [run, setRun] = useState(null), [prev, setPrev] = useState(null), [shown, setShown] = useState(0), [busy, setBusy] = useState(false), [ch, setCh] = useState('lam'), [sound, setSound] = useState(true);
+  const [live, setLive] = useState(900), [run, setRun] = useState(null), [prev, setPrev] = useState(null), [shown, setShown] = useState(0), [busy, setBusy] = useState(false), [ch, setCh] = useState('lam'), [sound, setSound] = useState(true);
   const rpmRef = useRef(900), audio = useRef(null), anim = useRef(0);
   const [geoKey, setGeoKey] = useState(0);
   useEffect(() => { core.previewEngine(build); setGeoKey((k) => k + 1); }, [version]); // eslint-disable-line
@@ -44,10 +44,10 @@ export default function Dyno({ core, build, version }) {
     const step = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (hold > 0) { hold -= dt; rpm = r0; } else rpm = Math.min(r1, rpm + (Math.max(5, tqAt(rpm)) / I) * dt * 30 / Math.PI);
-      rpmRef.current = rpm; setShown(rpm);
+      rpmRef.current = rpm; setShown(rpm); setLive(rpm);
       if (au) au.post({ type: 'eng', rpm, blow: 0.25 + 0.6 * Math.max(0, tqAt(rpm)) / maxT, thr: 1, cut: 0, listen: 'chase' });
       if (rpm < r1) anim.current = requestAnimationFrame(step);
-      else { const t0 = performance.now(), down = (n) => { const k = Math.min(1, (n - t0) / 1500); rpmRef.current = r1 - (r1 - cfg.idle) * k; setShown(rpmRef.current);
+      else { const t0 = performance.now(), down = (n) => { const k = Math.min(1, (n - t0) / 1500); rpmRef.current = r1 - (r1 - cfg.idle) * k; setLive(rpmRef.current);
           if (au) au.post({ type: 'eng', rpm: rpmRef.current, blow: 0.05, thr: 0, cut: 0, listen: 'chase' }); if (k < 1) anim.current = requestAnimationFrame(down); else setBusy(false); };
         anim.current = requestAnimationFrame(down); }
     };
@@ -67,7 +67,7 @@ export default function Dyno({ core, build, version }) {
       </div>
       <EngineViewer key={geoKey} engine="preview" rpmRef={rpmRef} slow={14} height={200} label={false} />
       <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontVariantNumeric: 'tabular-nums' }}>
-        <span><span className="mute">Engine speed </span><b>{Math.round(shown || 0)} rpm</b></span>
+        <span><span className="mute">Engine speed </span><b>{Math.round(live)} rpm</b></span>
         {pP && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }}><span className="mute">Peak power </span><b>{pP.kw.toFixed(0)} kW</b> ({(pP.kw * 1.341).toFixed(0)} hp) at {pP.rpm}</motion.span>}
         {pT && <span><span className="mute">Peak torque </span><b>{pT.tq.toFixed(0)} N·m</b> at {pT.rpm}</span>}
         {done && prev && <span className="mute">Last run: {pk(prev, (p) => p.kw).kw.toFixed(0)} kW / {pk(prev, (p) => p.tq).tq.toFixed(0)} N·m</span>}
