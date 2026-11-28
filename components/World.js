@@ -1,17 +1,21 @@
 'use client';
+import { useState } from 'react';
 import Link from 'next/link';
 import SimHost from './SimHost';
 import { WORLD_CSS, WORLD_HTML } from '@/lib/sim/worldMarkup';
 
 /** The driving world with a React overlay layer on top. */
 export default function World({ opts, hooks, onReady, title, children }) {
+  // race panels stay hidden while the start card is showing
+  const [started, setStarted] = useState(false);
+  const all = { ...(hooks || {}), onBegin: () => { setStarted(true); hooks && hooks.onBegin && hooks.onBegin(); } };
   return (
-    <SimHost kind="world" css={WORLD_CSS + OVERLAY_CSS} html={WORLD_HTML} opts={opts} hooks={hooks} onReady={onReady}>
+    <SimHost kind="world" css={WORLD_CSS + OVERLAY_CSS} html={WORLD_HTML} opts={opts} hooks={all} onReady={onReady}>
       <div className="ov-top">
         <Link href="/race" className="ov-exit" prefetch={false}>← Menu</Link>
-        {title && <span className="ov-title">{title}</span>}
+        {title && started && <span className="ov-title">{title}</span>}
       </div>
-      {children}
+      {started && children}
     </SimHost>
   );
 }
