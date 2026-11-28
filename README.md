@@ -36,6 +36,10 @@ Results go to `race_results`. There is no authoritative server, so this is a fri
 3. Copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 4. `npm install` then `npm run dev`.
 
+## Live site
+
+https://proving-ground-eight-wheat.vercel.app — every push to `main` deploys automatically.
+
 ## Deploy on Vercel
 
 1. Push this repository to GitHub.
