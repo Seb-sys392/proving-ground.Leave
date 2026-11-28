@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 let corePromise = null;
 // three.js and the simulation core load once per tab, only on pages that need them
@@ -24,10 +24,12 @@ export default function SimHost({ kind, css, html, opts, hooks, onReady, childre
     // the controller is started once per mount; parents remount with a key to restart it
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // stable objects: React re-applies innerHTML when the object changes, which would wipe the controller's DOM state
+  const cssObj = useMemo(() => ({ __html: css }), [css]), htmlObj = useMemo(() => ({ __html: html }), [html]);
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: css }} />
-      <div className={`sim-${kind}`} dangerouslySetInnerHTML={{ __html: html }} />
+      <style dangerouslySetInnerHTML={cssObj} />
+      <div className={`sim-${kind}`} dangerouslySetInnerHTML={htmlObj} />
       {children}
     </>
   );
