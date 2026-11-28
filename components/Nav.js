@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/lib/useUser';
 
-const LINKS = [['/learn', 'Learn'], ['/drive', 'Drive'], ['/race', 'Race'], ['/leaderboard', 'Leaderboard'], ['/lab', 'Suspension lab'], ['/engine', 'Engine lab']];
+const LINKS = [['/learn', 'Learn'], ['/drive', 'Drive'], ['/garage', 'Garage'], ['/race', 'Race'], ['/leaderboard', 'Leaderboard'], ['/lab', 'Suspension lab'], ['/engine', 'Engine lab']];
 
 export default function Nav() {
   const path = usePathname(), { user, profile } = useUser();

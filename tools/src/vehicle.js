@@ -16,6 +16,7 @@ function createVehicle(key,terrain,pos,yaw,opts){
  opts=opts||{}; const car=CARS[key], dt0=DRIVE[key], G=9.81;
  const geo=[0,1].map(a=>buildGeo(car,a,{}));
  const shocks=[0,1,2,3].map(i=>buildShock(car,i>>1,{S:geo[i>>1].S,MR:geo[i>>1].MR0}));
+ if(car._clicks)shocks.forEach((sh,i)=>tune(sh,{comp:car._clicks.comp[i>>1],reb:car._clicks.reb[i>>1]}));   // damper clickers from a custom build
  const Wf=car.m*car.wf*G, Wr=car.m*(1-car.wf)*G, Wsf=Wf-2*car.mu[0]*G, Wsr=Wr-2*car.mu[1]*G, ms=car.m-2*car.mu[0]-2*car.mu[1], df=car.wb*Wsr/(Wsf+Wsr);
  const xs=[df,df,-(car.wb-df),-(car.wb-df)], zs=[-car.tf/2,car.tf/2,-car.tr/2,car.tr/2];
  const C=[0,1,2,3].map(i=>{const a=i>>1, sh=shocks[i], g=geo[a], W=(a?Wsr:Wsf)/2, coil=!g.solid; let u0=g.u0, q=geoAt(g,u0);
@@ -54,11 +55,13 @@ function vehicleStep(veh,dt){
  for(const c of C){c.u=c.u0+c.s;}
  // ---- drivetrain: engine through the clutch, gearbox and differential to the driven wheels ----
  const E=veh.E, e=E.e, rpm=E.w*30/Math.PI;
- const ratio=veh.gear===-1?-dt0.rev*dt0.final:veh.gear===0?0:dt0.gears[veh.gear-1]*dt0.final, drv=[2,3];
- const wIn=(C[2].w+C[3].w)/2*ratio;
+ const ratio=veh.gear===-1?-dt0.rev*dt0.final:veh.gear===0?0:dt0.gears[veh.gear-1]*dt0.final;
+ // driven axles: rear, front, or both through a centre coupling (fs = front share of drive torque)
+ const fs=dt0.drive==='FWD'?1:dt0.drive==='AWD'?(dt0.split!=null?dt0.split:0.4):0, wF=(C[0].w+C[1].w)/2, wR=(C[2].w+C[3].w)/2;
+ const wIn=(fs*wF+(1-fs)*wR)*ratio, dA=fs===1?[0,1]:[2,3];
  let thr=k.thr; if(veh.shiftT>0){veh.shiftT-=dt;thr=0;}
  // traction control: trims the throttle as the driven wheels start to spin
- if(veh.tc){const kx=Math.max(C[2].kd,C[3].kd); veh.tcF+=((kx>0.1?Math.max(0.05,1-(kx-0.1)*5):1)-veh.tcF)*Math.min(1,dt*(kx>0.1?40:6)); thr*=veh.tcF;}
+ if(veh.tc){const kx=Math.max(fs<1?Math.max(C[2].kd,C[3].kd):-1,fs>0?Math.max(C[0].kd,C[1].kd):-1); veh.tcF+=((kx>0.1?Math.max(0.05,1-(kx-0.1)*5):1)-veh.tcF)*Math.min(1,dt*(kx>0.1?40:6)); thr*=veh.tcF;}
  // automatic clutch: slips to launch, locks once the speeds match, opens below stall and during shifts
  const slipAllowed=Math.abs(wIn)<E.w*0.98||rpm<e.idle*1.4;
  let engage=veh.gear===0||veh.shiftT>0?0:Math.min(1,Math.max(0,(rpm-e.idle*1.02)/(e.idle*0.9)));
@@ -69,12 +72,14 @@ function vehicleStep(veh,dt){
  E.w+=(Teng-Tc)/e.inertia*dt; if(E.w<e.idle*0.4*Math.PI/30)E.w=e.idle*0.4*Math.PI/30;
  const Tdiff=Tc*ratio*0.92;
  for(const c of C){c.Td=0;c.Tb=0;}
- C[2].Td=Tdiff/2; C[3].Td=Tdiff/2;
- // locked or limited-slip differential: a coupling torque resists the speed difference
- if(dt0.diff!=='open'){const lim=dt0.diff==='locked'?1e5:120+0.5*Math.abs(Tdiff), tq=Math.max(-lim,Math.min(lim,2500*(C[2].w-C[3].w)));C[2].Td-=tq;C[3].Td+=tq;}
+ if(fs<1){C[2].Td=Tdiff*(1-fs)/2; C[3].Td=Tdiff*(1-fs)/2;} if(fs>0){C[0].Td+=Tdiff*fs/2; C[1].Td+=Tdiff*fs/2;}
+ // all-wheel drive: a viscous centre coupling resists front/rear speed difference
+ if(fs>0&&fs<1){const tq=Math.max(-600,Math.min(600,400*(wF-wR)));C[0].Td-=tq/2;C[1].Td-=tq/2;C[2].Td+=tq/2;C[3].Td+=tq/2;}
+ // locked or limited-slip differential on the main driven axle: a coupling torque resists the speed difference
+ if(dt0.diff!=='open'){const [i0,i1]=dA, lim=dt0.diff==='locked'?1e5:120+0.5*Math.abs(Tdiff), tq=Math.max(-lim,Math.min(lim,2500*(C[i0].w-C[i1].w)));C[i0].Td-=tq;C[i1].Td+=tq;}
  // brakes with ABS; handbrake locks the rears
  const B=k.brk*1.25*car.m*G*Re;
- C.forEach((c,i)=>{const share=(i<2?0.64:0.36)/2; if(veh.abs&&c.kd<-0.14&&Math.abs(sp)>2)c.abs=Math.max(0.2,c.abs-dt*8); else c.abs=Math.min(1,c.abs+dt*10); c.Tb=B*share*(veh.abs?c.abs:1);
+ C.forEach((c,i)=>{const bf=dt0.bias||0.64, share=(i<2?bf:1-bf)/2; if(veh.abs&&c.kd<-0.14&&Math.abs(sp)>2)c.abs=Math.max(0.2,c.abs-dt*8); else c.abs=Math.min(1,c.abs+dt*10); c.Tb=B*share*(veh.abs?c.abs:1);
   if(i>=2&&k.hand)c.Tb+=car.m*G*0.8*Re;});
  // gears: automatic or manual; brake held at a standstill selects reverse
  if(veh.shiftT<=0){const red=e.redline;

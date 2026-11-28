@@ -2,10 +2,10 @@
 const $=id=>document.getElementById(id), TAU=Math.PI*2, DT=1/6000;
 const S={car:'gt3',spawn:'circuit',cam:'chase',vol:70,abs:true,tc:true,auto:true,see:false,mouse:false,side:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem('provingground')||'{}'));}catch(e){}
-if(opts.car)S.car=opts.car; if(!['gt3','vy','tt'].includes(S.car))S.car='gt3';
+if(opts.car)S.car=opts.car; const LIST=['gt3','vy','tt'].concat(opts.car&&!['gt3','vy','tt'].includes(opts.car)?[opts.car]:[]); if(!LIST.includes(S.car)||!DRIVE[S.car])S.car='gt3';
 const MODE=opts.mode||'free', LOCK=MODE==='race'; if(MODE!=='free')S.spawn='circuit';
 if(innerWidth<=760)S.side=false;   // small screens: the garage opens over the view only when asked
-const save=()=>{try{localStorage.setItem('provingground',JSON.stringify(S));}catch(e){} hooks.onSettings&&hooks.onSettings({...S});};
+const save=()=>{try{localStorage.setItem('provingground',JSON.stringify({...S,car:['gt3','vy','tt'].includes(S.car)?S.car:'gt3'}));}catch(e){} hooks.onSettings&&hooks.onSettings({...S});};
 const NOTES={gt3:'Rear-engined, 375 kW flat-six to 9000 rpm, 7-speed, limited-slip differential, double wishbones in front and multi-link at the rear.',
  vy:'3.8 V6 pushrod, 152 kW, 4-speed, open differential, MacPherson struts and a semi-trailing-arm rear on soft twin-tube dampers.',
  tt:'Race V8 about 640 kW, 3-speed, locked rear axle, 26 in and 33 in of travel on five-tube King bypass shocks with check valves.'};
@@ -113,13 +113,13 @@ function gridSpawn(g){const t=T.trk, k=t.kStart-Math.round((g+1)*16/t.ds), o=(g%
 function spawn(where){const sp=MODE!=='free'?gridSpawn(opts.grid||0):T.SPAWN[where||S.spawn]; if(car3&&R)R.scene.remove(car3.root);
  veh=createVehicle(S.car,T,[sp[0],0,sp[1]],sp[2],{abs:S.abs,tc:S.tc}); veh.auto=S.auto; placeVehicle(veh,[sp[0],0,sp[1]],sp[2]);
  if(R){car3=makeCar3D(CARS[S.car],veh,{see:S.see}); linearize(car3.root); R.scene.add(car3.root);}
- $('carName').textContent=CARS[S.car].name.replace(/\s*\(.*\)/,''); $('carNote').textContent=NOTES[S.car]; camSnap=true; sendCfg(); resetLog(); lapReset(); hooks.onSpawn&&hooks.onSpawn(S.car);}
+ $('carName').textContent=CARS[S.car].name.replace(/\s*\(.*\)/,''); $('carNote').textContent=NOTES[S.car]||opts.note||''; camSnap=true; sendCfg(); resetLog(); lapReset(); hooks.onSpawn&&hooks.onSpawn(S.car);}
 function recover(){if(!veh)return; const e=qrot(veh.q,[1,0,0]); placeVehicle(veh,[veh.p[0],0,veh.p[2]],Math.atan2(-e[2],e[0])); camSnap=true;}
 // ---------- controls ----------
 const keys=new Set(); let thr=0,brk=0,steer=0,hand=0, mouseX=0.5, padPrev={};
 addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return; keys.add(e.code);
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
- if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyV'&&!LOCK){const L=['gt3','vy','tt'];S.car=L[(L.indexOf(S.car)+1)%3];$('car').value=S.car;save();spawn();}});
+ if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyV'&&!LOCK){const L=LIST;S.car=L[(L.indexOf(S.car)+1)%L.length];$('car').value=S.car;save();spawn();}});
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
 $('gl').addEventListener('pointermove',e=>{const r=$('gl').getBoundingClientRect();mouseX=(e.clientX-r.left)/r.width;});
 const touch={L:0,R:0,B:0,G:0}; for(const [id,k] of [['tL','L'],['tR','R'],['tB','B'],['tG','G']]){const b=$(id);b.addEventListener('pointerdown',e=>{touch[k]=1;try{b.setPointerCapture(e.pointerId)}catch(_){}});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>touch[k]=0);b.addEventListener('contextmenu',e=>e.preventDefault());}
@@ -163,7 +163,7 @@ function camera(dt){const c=R.cam, car=veh.car, p=new THREE.Vector3(...veh.p), e
 const toggle=(id,key,on,off,cb)=>{const b=$(id);const sync=()=>{b.setAttribute('aria-pressed',String(!!S[key]));b.textContent=S[key]?on:off;};sync();b.onclick=()=>{S[key]=!S[key];sync();save();cb&&cb();};};
 toggle('abs','abs','ABS on','ABS off',()=>veh.abs=S.abs); toggle('tc','tc','Traction control on','Traction control off',()=>veh.tc=S.tc);
 toggle('auto','auto','Automatic','Manual (E / Q)',()=>veh.auto=S.auto); toggle('see','see','See-through body','Solid body',()=>car3&&car3.setSee(S.see)); toggle('mouse','mouse','Mouse steering on','Mouse steering');
-$('car').value=S.car; $('car').disabled=LOCK; $('car').onchange=()=>{if(LOCK)return;S.car=$('car').value;save();spawn();};
+if(!['gt3','vy','tt'].includes(opts.car||'gt3')){const o=document.createElement('option');o.value=opts.car;o.textContent=CARS[opts.car].name;$('car').appendChild(o);} $('car').value=S.car; $('car').disabled=LOCK; $('car').onchange=()=>{if(LOCK)return;S.car=$('car').value;save();spawn();};
 $('spawn').value=S.spawn; $('spawn').disabled=MODE!=='free'; $('spawn').onchange=()=>{S.spawn=$('spawn').value;save();spawn();};
 $('recover').onclick=recover;
 const volEl=$('vol'); volEl.value=S.vol; const volLab=()=>$('oVol').textContent=S.vol+'%'; volLab(); volEl.oninput=()=>{S.vol=+volEl.value;volLab();save();sendCfg();};
@@ -293,5 +293,5 @@ spawn(); requestAnimationFrame(t=>{last=t;requestAnimationFrame(frame);});
 API.snapshot=snapshot; API.lapInfo=lapInfo; API.addOther=addOther; API.removeOther=removeOther;
 API.pushState=(id,s)=>{const it=others.get(id); if(!it)return; it.buf.push({at:performance.now(),s}); if(it.buf.length>8)it.buf.shift();};
 API.release=()=>{frozen=false;}; API.freeze=()=>{frozen=true;}; API.respawn=g=>{if(g!=null)opts.grid=g; spawn();};
-API.setCar=k=>{if(['gt3','vy','tt'].includes(k)){S.car=k;$('car').value=k;spawn();}}; API.car=()=>S.car; API.T=T;
+API.setCar=k=>{if(LIST.includes(k)){S.car=k;$('car').value=k;spawn();}}; API.car=()=>S.car; API.T=T;
 API.begin=begin; API._veh=()=>veh; API._place=(x,z,yaw)=>placeVehicle(veh,[x,0,z],yaw); API.cleanup=()=>{for(const it of [...others.keys()])removeOther(it); if(AU&&AU.ctx)AU.ctx.close().catch(()=>{}); if(R){R.ren.dispose();}};

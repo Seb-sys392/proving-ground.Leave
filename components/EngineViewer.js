@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadCore } from './SimHost';
 
 /** A single engine from the engine lab, turning at `rpm` (slowed by `slow` so the parts can be followed). Drag to turn it. */
-export default function EngineViewer({ engine = 'gt3', rpm = 900, slow = 12, height = 320, label = true }) {
+export default function EngineViewer({ engine = 'gt3', rpm = 900, slow = 12, height = 320, label = true, rpmRef = null }) {
   const host = useRef(null), [err, setErr] = useState(null), [paused, setPaused] = useState(false), pausedRef = useRef(false);
   pausedRef.current = paused;
   useEffect(() => {
@@ -25,7 +25,7 @@ export default function EngineViewer({ engine = 'gt3', rpm = 900, slow = 12, hei
       let last = performance.now();
       const tick = (now) => {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
-        if (!pausedRef.current) E.step((rpm * Math.PI / 30) * dt / slow);
+        if (!pausedRef.current) E.step(((rpmRef ? rpmRef.current : rpm) * Math.PI / 30) * dt / slow);
         if (!drag) th += dt * 0.15;
         const w = el.clientWidth, h = el.clientHeight; if (cv.width !== Math.round(w * ren.getPixelRatio())) { ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
         cam.position.set(Math.cos(ph) * Math.cos(th) * d, Math.sin(ph) * d, Math.cos(ph) * Math.sin(th) * d); cam.lookAt(0, 0, 0);

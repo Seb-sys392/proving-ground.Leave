@@ -9,15 +9,18 @@ export function loadCore() {
 }
 
 /** Renders a simulation page's markup, then starts its controller. `kind` is 'world' or 'lab'. */
-export default function SimHost({ kind, css, html, opts, hooks, onReady, children }) {
+export default function SimHost({ kind, css, html, opts, hooks, onReady, prepare, children }) {
   const hooksRef = useRef(hooks); hooksRef.current = hooks;
   const readyRef = useRef(onReady); readyRef.current = onReady;
   useEffect(() => {
     let api = null, gone = false;
     const proxy = new Proxy({}, { get: (_, k) => (...a) => hooksRef.current && hooksRef.current[k] && hooksRef.current[k](...a), has: (_, k) => !!(hooksRef.current && hooksRef.current[k]) });
-    loadCore().then(({ core, THREE }) => {
+    loadCore().then(async ({ core, THREE }) => {
       if (gone) return;
-      api = kind === 'world' ? core.startWorld(opts || {}, proxy) : core.startLab(opts || {}, proxy);
+      // optional async step before the controller starts (a garage build registers its engine maps here)
+      let o = opts || {};
+      if (prepare) { const extra = await prepare(core); if (gone) return; o = { ...o, ...(extra || {}) }; }
+      api = kind === 'world' ? core.startWorld(o, proxy) : core.startLab(o, proxy);
       readyRef.current && readyRef.current(api, core, THREE);
     }).catch((e) => { console.error(e); const st = document.getElementById('start'); if (st) { const p = st.querySelector('p'); if (p) p.textContent = 'The simulation could not start: ' + e.message; } });
     return () => { gone = true; if (api) api.stop(); };
