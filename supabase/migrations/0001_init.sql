@@ -81,15 +81,17 @@ order by l.track, l.car, l.user_id, l.time_ms asc;
 
 -- profile row for every new account; username from the sign-up form when given
 create or replace function public.handle_new_user() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = '' as $$
+declare u text := nullif(regexp_replace(coalesce(new.raw_user_meta_data->>'username',''), '[^A-Za-z0-9_]', '', 'g'), '');
 begin
+  -- a name that is too short, too long or already taken is left empty, so sign-up never fails on it
+  if u is not null and (length(u) not between 3 and 20 or exists (select 1 from public.profiles where lower(username) = lower(u))) then u := null; end if;
   insert into public.profiles (id, username, display_name)
-  values (new.id,
-          nullif(regexp_replace(coalesce(new.raw_user_meta_data->>'username',''), '[^A-Za-z0-9_]', '', 'g'), ''),
-          coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)))
+  values (new.id, u, coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)))
   on conflict (id) do nothing;
   return new;
 end $$;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
 
@@ -103,26 +105,27 @@ alter table public.quiz_attempts enable row level security;
 
 -- profiles: public names, each person edits only their own
 create policy "profiles readable" on public.profiles for select using (true);
-create policy "own profile update" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
+create policy "own profile update" on public.profiles for update using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 
 -- laps and ghosts: public for leaderboards and ghost racing, written only by the owner
 create policy "laps readable" on public.laps for select using (true);
-create policy "own laps insert" on public.laps for insert with check (auth.uid() = user_id);
-create policy "own laps delete" on public.laps for delete using (auth.uid() = user_id);
+create policy "own laps insert" on public.laps for insert with check ((select auth.uid()) = user_id);
+create policy "own laps delete" on public.laps for delete using ((select auth.uid()) = user_id);
 create policy "ghosts readable" on public.ghosts for select using (true);
-create policy "own ghosts insert" on public.ghosts for insert with check (auth.uid() = user_id and exists (select 1 from public.laps l where l.id = lap_id and l.user_id = auth.uid()));
-create policy "own ghosts delete" on public.ghosts for delete using (auth.uid() = user_id);
+create policy "own ghosts insert" on public.ghosts for insert with check ((select auth.uid()) = user_id and exists (select 1 from public.laps l where l.id = lap_id and l.user_id = (select auth.uid())));
+create policy "own ghosts delete" on public.ghosts for delete using ((select auth.uid()) = user_id);
 
 -- rooms: anyone signed in can see and join; only the host changes a room
-create policy "rooms readable" on public.rooms for select using (auth.role() = 'authenticated');
-create policy "host creates room" on public.rooms for insert with check (auth.uid() = host_id);
-create policy "host updates room" on public.rooms for update using (auth.uid() = host_id);
-create policy "host deletes room" on public.rooms for delete using (auth.uid() = host_id);
+create policy "rooms readable" on public.rooms for select to authenticated using (true);
+create policy "host creates room" on public.rooms for insert to authenticated with check ((select auth.uid()) = host_id);
+create policy "host updates room" on public.rooms for update to authenticated using ((select auth.uid()) = host_id);
+create policy "host deletes room" on public.rooms for delete to authenticated using ((select auth.uid()) = host_id);
 
 -- results: readable by everyone signed in, each driver posts their own
-create policy "results readable" on public.race_results for select using (auth.role() = 'authenticated');
-create policy "own result insert" on public.race_results for insert with check (auth.uid() = user_id);
+create policy "results readable" on public.race_results for select to authenticated using (true);
+create policy "own result insert" on public.race_results for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "own result update" on public.race_results for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 -- learning: private to each person
-create policy "own progress" on public.lesson_progress for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "own quiz attempts" on public.quiz_attempts for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "own progress" on public.lesson_progress for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "own quiz attempts" on public.quiz_attempts for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
