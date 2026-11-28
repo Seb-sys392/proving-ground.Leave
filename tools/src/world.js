@@ -74,7 +74,7 @@ function buildWorld(){const sc=R.scene, step=2, N=Math.floor((T.N-1)/step)+1;
  // ground: every 4 m, coloured by surface
  const pos=new Float32Array(N*N*3), col=new Float32Array(N*N*3), idx=[];
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const gi=i*step,gj=j*step,x=T.S0+gi*T.D,z=T.S0+gj*T.D,k=(j*N+i)*3; pos[k]=x;pos[k+1]=T.H[gj*T.N+gi]-0.05;pos[k+2]=z;
-  let s=T.SF[gj*T.N+gi]; const rw=Math.abs(x-930)<15.5&&z>-902&&z<302; if(!rw&&(s===1||s===4))s=0; const ax=Math.abs(x-930); const c=rw&&(ax>13&&ax<14.6||ax<2.1&&((z+900)%40)<20||(z<-880||z>282)&&ax<12&&(Math.floor(ax/4)%2===0))?[0.85,0.85,0.82]:T.SURF[s].col, v=0.92+0.16*((Math.sin(x*0.37)*Math.cos(z*0.29)+1)/2); col[k]=c[0]*v;col[k+1]=c[1]*v;col[k+2]=c[2]*v;}
+  let s=T.SF[gj*T.N+gi]; const rw=Math.abs(x-930)<15.5&&z>-982&&z<982; if(!rw&&(s===1||s===4))s=0; const ax=Math.abs(x-930); const c=rw&&(ax>13&&ax<14.6||ax<2.1&&((z+980)%40)<20||(z<-960||z>962)&&ax<12&&(Math.floor(ax/4)%2===0))?[0.85,0.85,0.82]:T.SURF[s].col, v=0.92+0.16*((Math.sin(x*0.37)*Math.cos(z*0.29)+1)/2); col[k]=c[0]*v;col[k+1]=c[1]*v;col[k+2]=c[2]*v;}
  for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const a=j*N+i,b=a+1,c=a+N,d=c+1;idx.push(a,c,b,b,c,d);}
  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3)); g.setIndex(idx); g.computeVertexNormals();
  const ground=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true})); ground.receiveShadow=true; sc.add(ground);
@@ -115,12 +115,12 @@ function gridSpawn(g){const t=T.trk, k=t.kStart-Math.round((g+1)*16/t.ds), o=(g%
 function rideProxy(k){return {ride:k,kind:KIND,car:k.car,ctl:k.ctl,E:k.E,dt0:{engine:k.E.key},shocks:[],C:[],axles:[],events:[],
  get p(){return k.p}, get q(){return k.q}, get v(){return k.vel||[0,0,0]}, get t(){return k.t}, get speed(){return KIND==='bike'?k.v:k.speed}, get gear(){return k.gear}, get delta(){return k.delta||0}, get crash(){return k.crash}};}
 function spawnRide(where){if(car3&&R)R.scene.remove(car3.root);
- if(KIND==='plane'){const air=(where||S.spawn)==='air', sp=air?[-120,0,60,0.6]:T.SPAWN.runway; ride=createPlane(RKEY,T,[sp[0],0,sp[1]],sp[2],air); if(R){ride3=plane3D(ride);}}
+ if(KIND==='plane'){const air=(where||S.spawn)==='air', sp=air?[-120,60,0.6]:T.SPAWN.runway; ride=createPlane(RKEY,T,[sp[0],0,sp[1]],sp[2],air); if(R){ride3=plane3D(ride);}}
  else{const sp=T.SPAWN[where||S.spawn]||T.SPAWN.circuit; ride=createBike(RKEY,T,[sp[0],0,sp[1]],sp[2]); ride.aw=S.tc!==false; if(R){ride3=bike3D(ride);}}
  veh=rideProxy(ride); if(R){car3={root:ride3.root,update:(v,dt)=>ride3.update(ride,dt)}; linearize(car3.root); R.scene.add(car3.root);}
- $('carName').textContent=ride.car.name.replace(/\s*\(.*\)/,''); $('carNote').textContent=(KIND==='plane'?PLANE_NOTE:BIKE_NOTE); camSnap=true; sendCfg(); hooks.onSpawn&&hooks.onSpawn(RKEY);}
+ $('carName').textContent=ride.car.name.replace(/\s*\(.*\)/,''); $('carNote').textContent=(KIND==='plane'?PLANE_NOTE+` Rotate at about ${ride.P.vr} m/s (${Math.round(ride.P.vr/0.5144)} kn).`+(S.invPitch?' Pitch is swapped (W pulls up).':''):BIKE_NOTE); camSnap=true; sendCfg(); hooks.onSpawn&&hooks.onSpawn(RKEY);}
 const BIKE_NOTE='A/D lean, W throttle, S brakes, Space rear brake, E/Q shift. Watch the steering angle: to lean into a turn the bike first steers the other way (countersteer).';
-const PLANE_NOTE='Shift / Ctrl throttle, W/S or arrows pitch (S pulls up), A/D roll, Q/E rudder, F flaps, B brakes. Rotate at about 40 m/s (78 kn).';
+const PLANE_NOTE='Shift / Ctrl throttle, W/S or arrows pitch (S pulls up; I swaps it), A/D roll, Q/E rudder, F flaps, B brakes, X afterburner (jets with reheat). Lift off near the rotate speed shown here.';
 function spawn(where){if(KIND!=='car')return spawnRide(where); const sp=MODE!=='free'?gridSpawn(opts.grid||0):T.SPAWN[where||S.spawn]; if(car3&&R)R.scene.remove(car3.root);
  veh=createVehicle(S.car,T,[sp[0],0,sp[1]],sp[2],{abs:S.abs,tc:S.tc}); veh.auto=S.auto; placeVehicle(veh,[sp[0],0,sp[1]],sp[2]);
  if(R){car3=makeCar3D(CARS[S.car],veh,{see:S.see}); linearize(car3.root); R.scene.add(car3.root);}
@@ -130,7 +130,7 @@ function recover(){if(!veh)return; if(ride){if(KIND==='bike'){Object.assign(ride
 const keys=new Set(); let thr=0,brk=0,steer=0,hand=0, mouseX=0.5, padPrev={};
 addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return; keys.add(e.code);
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
- if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyV'&&RLIST){RKEY=RLIST[(RLIST.indexOf(RKEY)+1)%RLIST.length];$('car').value=RKEY;spawn();return;} if(e.code==='KeyF'&&ride&&KIND==='plane')ride.ctl.flaps=!ride.ctl.flaps; if(e.code==='KeyV'&&!LOCK){const L=LIST;S.car=L[(L.indexOf(S.car)+1)%L.length];$('car').value=S.car;save();spawn();}});
+ if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyV'&&RLIST){RKEY=RLIST[(RLIST.indexOf(RKEY)+1)%RLIST.length];$('car').value=RKEY;spawn();return;} if(e.code==='KeyF'&&ride&&KIND==='plane')ride.ctl.flaps=!ride.ctl.flaps; if(e.code==='KeyX'&&ride&&ride.jet)ride.ab=!ride.ab; if(e.code==='KeyI'&&KIND==='plane'){S.invPitch=!S.invPitch;save();} if(e.code==='KeyV'&&!LOCK){const L=LIST;S.car=L[(L.indexOf(S.car)+1)%L.length];$('car').value=S.car;save();spawn();}});
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
 $('gl').addEventListener('pointermove',e=>{const r=$('gl').getBoundingClientRect();mouseX=(e.clientX-r.left)/r.width;});
 const touch={L:0,R:0,B:0,G:0}; for(const [id,k] of [['tL','L'],['tR','R'],['tB','B'],['tG','G']]){const b=$(id);b.addEventListener('pointerdown',e=>{touch[k]=1;try{b.setPointerCapture(e.pointerId)}catch(_){}});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>touch[k]=0);b.addEventListener('contextmenu',e=>e.preventDefault());}
@@ -156,7 +156,7 @@ function rideInputs(dt,tT,bT,sT,h,analog,gp){const k=ride.ctl;
  if(gp){const ax=i=>{const v=gp.axes[i]||0;return Math.abs(v)<0.08?0:v;}, bt=i=>gp.buttons[i]?(gp.buttons[i].value||(gp.buttons[i].pressed?1:0)):0;
   if(ax(0)||ax(1)){roll=ax(0); pitch=ax(1);} if(bt(5)>0.5)yaw=1; if(bt(4)>0.5)yaw=-1; lev+=bt(7)-bt(6);}
  const sm=(cur,t,r)=>cur+Math.max(-r*dt,Math.min(r*dt,t-cur));
- k.pitch=sm(k.pitch,pitch,3); k.roll=sm(k.roll,roll,4); k.yaw=sm(k.yaw,yaw,3); ride.lever=Math.max(0,Math.min(1,ride.lever+lev*0.5*dt)); k.brk=(keys.has('KeyB')||keys.has('Space'))?1:0;}
+ if(S.invPitch)pitch=-pitch; k.pitch=sm(k.pitch,pitch,3); k.roll=sm(k.roll,roll,4); k.yaw=sm(k.yaw,yaw,3); ride.lever=Math.max(0,Math.min(1,ride.lever+lev*0.5*dt)); k.brk=(keys.has('KeyB')||keys.has('Space'))?1:0;}
 // ---------- cameras ----------
 const CAMS=[['chase','Chase'],['cockpit','Cockpit'],['wheel','Wheel'],['orbit','Orbit']]; let camSnap=true, orbit={th:0.6,ph:0.35,d:9};
 function cycleCam(){const i=CAMS.findIndex(c=>c[0]===S.cam);S.cam=CAMS[(i+1)%CAMS.length][0];syncCam();save();camSnap=true;sendCfg();}
@@ -173,8 +173,8 @@ function camera(dt){const c=R.cam, car=veh.car, p=new THREE.Vector3(...veh.p), e
  let pos,look,k=1-Math.exp(-dt*5);
  if(S.cam==='chase'){const sp=Math.hypot(veh.v[0],veh.v[2]), dir=sp>3?[veh.v[0]/sp,0,veh.v[2]/sp]:[ex[0],0,ex[2]], dl=Math.hypot(dir[0],dir[2])||1, dist=car.len*1.35+2;
   pos=p.clone().add(new THREE.Vector3(-dir[0]/dl*dist,car.ht*0.9+1.2,-dir[2]/dl*dist)); look=p.clone().add(new THREE.Vector3(dir[0]/dl*4,0.6,dir[2]/dl*4)); k=1-Math.exp(-dt*4);}
- else if(S.cam==='cockpit'&&ride){pos=toW(KIND==='plane'?[ride.P.len*0.36-ride.P.len*0.38-0.35,0.78,0]:[0.05,0.82,0]); look=toW(KIND==='plane'?[40,0.5,0]:[20,0.3,0]); k=1;}
- else if(S.cam==='wheel'&&ride){pos=toW(KIND==='plane'?[2,1.2,-ride.P.b*0.65]:[0.3,0.1,-2.6]); look=toW([KIND==='plane'?-1:0,0,0]); k=1;}
+ else if(S.cam==='cockpit'&&ride){pos=toW(KIND==='plane'?[ride.P.len*(0.36-ride.P.cock)-0.35*ride.u,(ride.P.cockY||0.78)*ride.u*(ride.P.jet?1:1),0]:[0.05,0.82,0]); look=toW(KIND==='plane'?[40,0.5,0]:[20,0.3,0]); k=1;}
+ else if(S.cam==='wheel'&&ride){pos=toW(KIND==='plane'?[2*ride.u,1.2*ride.u,-ride.P.b*0.65]:[0.3,0.1,-2.6]); look=toW([KIND==='plane'?-1:0,0,0]); k=1;}
  else if(S.cam==='cockpit'){pos=toW([-0.15*car.wb+(car.style==='911'?-0.1:0),(car.ht||1.3)-car.h-0.32,0.36]); look=toW([20,(car.ht||1.3)-car.h-0.9,0.36]); k=1;}
  else if(S.cam==='wheel'){pos=toW([veh.C[0].x+1.6,car.rt-car.h+0.3,-car.tf/2-1.4]); look=toW([veh.C[0].x,car.rt-car.h+0.35,-car.tf/2+0.1]); k=1;}
  else {pos=p.clone().add(new THREE.Vector3(Math.cos(orbit.ph)*Math.cos(orbit.th)*orbit.d,Math.sin(orbit.ph)*orbit.d+0.5,Math.cos(orbit.ph)*Math.sin(orbit.th)*orbit.d)); look=p.clone(); k=1;}
@@ -196,14 +196,15 @@ const side=$('side'), tgl=$('toggleSide'); const syncSide=()=>{side.classList.to
 tgl.onclick=()=>{S.side=!S.side;syncSide();save();};
 // ---------- sound: engine + shocks + tyres in one worklet ----------
 let AU=null;
-function worldSynth(sr,A,B){A=A||shockSynth;B=B||engSynth; const a=A(sr), b=B(sr), tl=new Float32Array(4096), tr=new Float32Array(4096);
- return {msg(m){if(m.type==='eng'||m.type==='ecfg')b.msg(m); else a.msg(m);}, proc(L,R,n){a.proc(L,R,n); b.proc(tl,tr,n); for(let i=0;i<n;i++){L[i]=Math.tanh(L[i]+tl[i]); if(R)R[i]=Math.tanh(R[i]+tr[i]);}}};}
+function worldSynth(sr,A,B,C){A=A||shockSynth;B=B||engSynth;C=C||createJetSynth; const a=A(sr), b=B(sr), tl=new Float32Array(4096), tr=new Float32Array(4096); let j=null, jet=false;
+ return {msg(m){if(m.type==='jetmode'){jet=!!m.on; if(jet&&!j)j=C(sr);} else if(m.type==='jet'){if(j)j.set(m);} else if(m.type==='eng'||m.type==='ecfg')b.msg(m); else a.msg(m);},
+  proc(L,R,n){a.proc(L,R,n); if(jet&&j)j.proc(tl,tr,n); else b.proc(tl,tr,n); for(let i=0;i<n;i++){L[i]=Math.tanh(L[i]+tl[i]); if(R)R[i]=Math.tanh(R[i]+tr[i]);}}};}
 async function startAudio(){const Ctx=window.AudioContext||window.webkitAudioContext; if(!Ctx)return null; const ctx=new Ctx(); await ctx.resume(); let post,node;
- try{const src='const S=('+shockSynth.toString()+'),E=('+engSynth.toString()+'),W=('+worldSynth.toString()+');'+`class P extends AudioWorkletProcessor{constructor(){super();this.s=W(sampleRate,S,E);this.port.onmessage=e=>this.s.msg(e.data);}process(i,o){const L=o[0][0],R=o[0][1]||null;this.s.proc(L,R,L.length);return true;}}registerProcessor('world-synth',P);`;
+ try{const src='const S=('+shockSynth.toString()+'),E=('+engSynth.toString()+'),J=('+createJetSynth.toString()+'),W=('+worldSynth.toString()+');'+`class P extends AudioWorkletProcessor{constructor(){super();this.s=W(sampleRate,S,E,J);this.port.onmessage=e=>this.s.msg(e.data);}process(i,o){const L=o[0][0],R=o[0][1]||null;this.s.proc(L,R,L.length);return true;}}registerProcessor('world-synth',P);`;
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'application/javascript'}))); node=new AudioWorkletNode(ctx,'world-synth',{numberOfInputs:0,outputChannelCount:[2]}); node.connect(ctx.destination); post=m=>node.port.postMessage(m);}
  catch(e){const syn=worldSynth(ctx.sampleRate); node=ctx.createScriptProcessor(1024,0,2); node.onaudioprocess=ev=>syn.proc(ev.outputBuffer.getChannelData(0),ev.outputBuffer.getChannelData(1),ev.outputBuffer.length); node.connect(ctx.destination); post=m=>syn.msg(m);}
  return {ctx,post};}
-function sendCfg(){if(!AU||!veh)return; const e=ENGINES[veh.dt0.engine], cab=S.cam==='cockpit', wheelCam=S.cam==='wheel';
+function sendCfg(){if(!AU||!veh)return; AU.post({type:'jetmode',on:ride&&ride.jet?1:0}); if(ride&&ride.jet){AU.post({type:'cfg',listen:'out',corner:-1,vol:0.0001,tf:[],big:1}); return;} const e=ENGINES[veh.dt0.engine], cab=S.cam==='cockpit', wheelCam=S.cam==='wheel';
  AU.post({type:'ecfg',fire:e.fire,bank:e.bank,banks:e.exhaust.banks,muf:e.exhaust.muf,intake:e.exhaust.intake,mech:e.exhaust.mech,cyl:e.cyl,redline:e.redline,listen:cab?'cabin':'chase',vol:S.vol/100*0.8});
  const tf=veh.shocks.map((sh,c)=>sh.tubes.length?sh.tubes.map((t,i)=>(1300+230*i+(c&1?40:0)+(c>1?-60:0))*Math.sqrt(60/Math.max(30,sh.pd*1000))):[3000]);
  AU.post({type:'cfg',listen:cab?'cabin':wheelCam?'shock':'out',corner:wheelCam?0:-1,vol:S.vol/100*0.75,tf,big:Math.sqrt(Math.max(1,veh.car.m/1500))});}
@@ -248,9 +249,9 @@ function rideHud(){const k=ride, e=k.E.e, rpm=k.E.w*30/Math.PI;
  if(KIND==='bike'){ $('spd').textContent=Math.round(k.v*3.6); $('gear').textContent=k.gear;
   $('lamps').innerHTML=`<span class="lamp">Lean ${Math.round(Math.abs(k.phi)*57.3)}°</span><span class="lamp ${k.th>0.05||k.th<-0.03?'on':''}">${k.th<-0.03?'Stoppie':'Wheelie'} ${Math.round(Math.abs(k.th)*57.3)}°</span>`;
   $('surf').textContent=`Steering ${k.delta>=0?'right':'left'} ${(Math.abs(k.delta)*57.3).toFixed(1)}° ${Math.sign(k.delta)!==Math.sign(k.tgtLean-k.phi)&&Math.abs(k.tgtLean-k.phi)>0.05?'(countersteer)':''} · grip used ${Math.round(Math.min(1.5,k.muUse)*100)}%`;}
- else { const kn=k.V/0.5144; $('spd').textContent=Math.round(kn); $('gear').textContent=Math.round(k.lever*100); 
-  $('lamps').innerHTML=`<span class="lamp ${k.stall&&k.V>15?'on':''}">${k.stall&&k.V>15?'STALL':'AoA '+(k.alpha*57.3).toFixed(0)+'°'}</span><span class="lamp">${k.ctl.flaps?'Flaps':'Clean'}</span><span class="lamp">${k.onGround?'On ground':'Airborne'}</span>`;
-  const vs=k.v[1]; $('surf').textContent=`Altitude ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m AGL · climb ${vs>=0?'+':''}${vs.toFixed(1)} m/s · ${Math.round(k.power/1000)} kW · thrust ${(k.thrust/1000).toFixed(1)} kN`;}
+ else { const kn=k.V/0.5144; $('spd').textContent=Math.round(kn); $('gear').textContent=Math.round(k.lever*100); if(k.jet){const J=k.jet.S; $('rpmT').textContent=`N ${(J.n*100).toFixed(0)} % · EGT ${Math.round(J.p?J.p.egt:0)} °C`;}
+  $('lamps').innerHTML=`<span class="lamp ${k.stall&&k.V>15?'on':''}">${k.stall&&k.V>15?'STALL':'AoA '+(k.alpha*57.3).toFixed(0)+'°'}</span><span class="lamp">${k.ctl.flaps?'Flaps':'Clean'}</span><span class="lamp">${k.onGround?'On ground':'Airborne'}</span>${k.jet?`<span class="lamp">Mach ${k.M.toFixed(2)}</span>`+(k.jet.e.ab?`<span class="lamp ${k.jet.S.ab>0.05?'on':''}">${k.jet.S.ab>0.05?'Reheat':'Dry'}</span>`:''):''}`;
+  const vs=k.v[1]; $('surf').textContent=`Altitude ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m AGL · climb ${vs>=0?'+':''}${vs.toFixed(1)} m/s · `+(k.jet?`thrust ${k.thrust>2000?(k.thrust/1000).toFixed(1)+' kN':Math.round(k.thrust)+' N'}${k.jet.S.msg?' · '+k.jet.S.msg:''}`:`${Math.round(k.power/1000)} kW · thrust ${(k.thrust/1000).toFixed(1)} kN`);}
  $('msg').innerHTML=k.crash?`${k.crash.msg}<small>Press R (or B on a gamepad) to recover</small>`:'';}
 function drawRide(){const [x,W,H]=prep(gripC); const s=W/260; x.scale(s,s); const k=ride; x.textAlign='center'; x.fillStyle='#fff'; x.font='600 12px Inter,sans-serif';
  if(KIND==='bike'){const cx=130,cy=120,r=80, lean=k.phi, max=Math.min(k.B.maxLean,Math.atan(k.B.mu));
@@ -336,6 +337,7 @@ function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now;
   while(k<N-1){k++;record(k);}
   if(AU){const sd=M*DT||1e-3; AU.post({type:'frame',n:N,hs:STR.hs.map(a=>a.slice(0,N)),pf:STR.pf.map(a=>a.slice(0,N)),cv:STR.cv.map(a=>a.slice(0,N)),ch:STR.ch.slice(0,N),sq:STR.sq.slice(0,N),sf:STR.sf.slice(0,N),
    ev:evs.slice(-60).map(e=>({o:(e.t-t0)/sd*N,c:e.c,k:e.k,i:e.i||0,a:e.a})),sp:Math.abs(veh.speed),slow:1});
+   if(ride&&ride.jet){const J=ride.jet; AU.post({type:'jet',...JETLAB.jetSound(J.e,J.S,J.C),where:S.cam==='cockpit'?'inside':S.cam==='chase'?'rear':'front',inside:S.cam==='cockpit'?1:0,vol:S.vol/100*0.9,agc:true,speed:ride.V*3.6,flyOn:0});} else
    AU.post({type:'eng',rpm:veh.E.w*30/Math.PI,blow:veh.E.blow,thr:veh.E.thrEff,cut:veh.E.cut?1:0,listen:S.cam==='cockpit'?'cabin':'chase'});}
   lapTick(); othersTick(dtR); if(hooks.onTick&&now-tickT>100){tickT=now;hooks.onTick(lapInfo());}
   if(R){car3.update(veh,ride?dtR:M*DT); camera(dtR);}

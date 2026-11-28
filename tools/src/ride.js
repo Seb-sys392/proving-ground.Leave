@@ -146,64 +146,84 @@ function bike3D(k){
 
 // ===================== PLANES =====================
 // Rigid body with stability derivatives (standard aircraft axes inside, converted to the world's axes).
-// Lift: linear to the stall, then a flat-plate fall-off; induced drag k·CL²; damping in pitch, roll and yaw.
-// Propeller: constant-speed; thrust is the smaller of momentum-theory static thrust and η·P/V.
+// Lift: linear to the stall, then a flat-plate fall-off; induced drag k·CL²; wave drag past the critical Mach number.
+// Piston planes: constant-speed propeller, thrust = the smaller of momentum-theory static thrust and η·P/V.
+// Jets: the engine lab's gas-turbine model (Brayton cycle, spool inertia, FADEC, afterburner) at the plane's Mach number and height.
+// Geometry: len, b (span), c (mean chord), taper, swp (leading-edge sweep, deg), dih (dihedral, rad), cock (cockpit, fraction of length from the nose).
 const PLANES={
  spitfire:{name:'Spitfire Mk I (Merlin III)',engine:'merlin',m:2700,S:22.48,b:11.23,c:2.13,CLa:4.6,CL0:0.12,amax:0.27,CD0:0.022,e:0.85,
   Cma:-0.55,Cmq:-14,Cmde:-1.25,Cm0:0.02,Clb:-0.07,Clp:-0.45,Clda:0.16,Clr:0.1,Cnb:0.085,Cnr:-0.13,Cndr:0.075,Cyb:-0.45,I:[11500,26500,15500],prop:3.28,gearR:0.477,gov:2850,
-  gear:[[0.45,-1.95,-0.83],[0.45,-1.95,0.83],[-5.9,-0.95,0]],tail:true,vr:38,len:9.12,ht:3.86,sweep:'ellipse'},
+  gear:[[0.45,-1.95,-0.83],[0.45,-1.95,0.83],[-5.9,-0.95,0]],tail:true,vr:38,len:9.12,ht:3.86,sweep:'ellipse',dih:0.065,cock:0.38,Mc:0.75,cdw:0.03},
  trojan:{name:'Radial trainer (Cyclone 9)',engine:'cyclone',m:3600,S:25.9,b:12.22,c:2.2,CLa:4.8,CL0:0.2,amax:0.28,CD0:0.03,e:0.8,
   Cma:-0.7,Cmq:-16,Cmde:-1.3,Cm0:0.03,Clb:-0.09,Clp:-0.5,Clda:0.17,Clr:0.1,Cnb:0.1,Cnr:-0.15,Cndr:0.08,Cyb:-0.5,I:[17000,36000,22000],prop:3.05,gearR:0.5625,gov:2500,
-  gear:[[2.6,-1.75,0],[-0.45,-1.85,-1.6],[-0.45,-1.85,1.6]],tail:false,vr:40,len:10.06,ht:3.86,sweep:'taper'}};
+  gear:[[2.6,-1.75,0],[-0.45,-1.85,-1.6],[-0.45,-1.85,1.6]],tail:false,vr:40,len:10.06,ht:3.86,sweep:'taper',taper:0.55,swp:4,dih:0.08,cock:0.36,Mc:0.7,cdw:0.03},
+ rcjet:{name:'RC jet (JetCat P100 micro turbine)',jet:{engine:'p100',n:1,pos:[[-0.35,0,0]],inside:true},m:13,S:0.95,b:2.0,c:0.5,CLa:4.2,CL0:0.05,amax:0.25,CD0:0.03,e:0.8,
+  Cma:-0.6,Cmq:-10,Cmde:-1.0,Cm0:0.01,Clb:-0.06,Clp:-0.4,Clda:0.14,Clr:0.08,Cnb:0.08,Cnr:-0.12,Cndr:0.06,Cyb:-0.4,I:[0.8,2.5,1.9],
+  gear:[[0.55,-0.2,0],[-0.1,-0.21,-0.3],[-0.1,-0.21,0.3]],tail:false,vr:18,len:2.0,ht:0.5,sweep:'taper',taper:0.4,swp:30,dih:0.03,cock:0.25,Mc:0.6,cdw:0.03},
+ f104:{name:'Starfighter-type (J79 with reheat)',jet:{engine:'j79',n:1,pos:[[-1.8,0,0]],inside:true},m:9400,S:18.2,b:6.68,c:2.91,CLa:3.4,CL0:0.04,amax:0.27,CD0:0.022,e:0.75,
+  Cma:-0.45,Cmq:-6,Cmde:-0.8,Cm0:0.01,Clb:-0.05,Clp:-0.3,Clda:0.08,Clr:0.05,Cnb:0.12,Cnr:-0.3,Cndr:0.05,Cyb:-0.8,I:[4500,81000,79000],
+  gear:[[4.6,-1.6,0],[-1.0,-1.65,-1.3],[-1.0,-1.65,1.3]],tail:false,vr:85,len:16.7,ht:4.1,sweep:'taper',taper:0.4,swp:27,dih:-0.17,cock:0.27,tTail:true,Mc:0.9,cdw:0.035},
+ b737:{name:'Twin-jet airliner (2 × CFM56-7B)',jet:{engine:'cfm56',n:2,pos:[[3.0,-1.9,-4.9],[3.0,-1.9,4.9]]},m:62000,S:124.6,b:35.8,c:3.9,CLa:5.0,CL0:0.25,amax:0.26,CD0:0.022,e:0.8,
+  Cma:-1.0,Cmq:-20,Cmde:-1.6,Cm0:0.02,Clb:-0.12,Clp:-0.45,Clda:0.12,Clr:0.1,Cnb:0.15,Cnr:-0.2,Cndr:0.09,Cyb:-0.9,I:[1.3e6,4.2e6,3.0e6],
+  gear:[[13.5,-2.4,0],[-1.2,-2.45,-2.9],[-1.2,-2.45,2.9]],tail:false,vr:70,len:39.5,ht:12.5,sweep:'taper',taper:0.28,swp:27,dih:0.1,cock:0.04,cockY:0.5,Mc:0.78,cdw:0.025}};
 
 function createPlane(key,T,pos,yaw,air){
- const P=PLANES[key], ek=registerLabEngine(P.engine), E=createEngine(ek), L=LAB.ENGINES[P.engine];
- const car={name:P.name,len:P.len,ht:P.ht,h:1.9,wb:4,tf:2,tr:2,rt:0.35,style:'plane',m:P.m};
- const k={key,P,T,E,car,m:P.m,p:[pos[0],0,pos[2]],v:[0,0,0],q:qax([0,1,0],yaw||0),w:[0,0,0],t:0,ctl:{thr:0,brk:0,steer:0,hand:0,pitch:0,roll:0,yaw:0,up:0,dn:0},
-  lever:air?0.75:0,de:0,da:0,dr:0,alpha:0,beta:0,V:0,stall:false,onGround:true,crash:null,gearF:[0,0,0],propA:0,speed:0,gear:1,rpm:0,
-  E_e:L,maxP:(L.pub&&L.pub.kW||900)*1000};
+ const P=PLANES[key], u=P.len/9.5;
+ let E, jet=null, L=null;
+ if(P.jet){const e=JETLAB.JETS[P.jet.engine], C=JETLAB.jetSetup(e,{M:0,h:0}), S=JETLAB.jetNew(); S.lit=true; S.n=air?0.95:C.idle;
+  jet={e,C,S,acc:0}; E={key:null,jet:true,e:{idle:Math.round(C.idle*100),redline:100,cut:105,inertia:1},w:S.n*100*Math.PI/30,T:0,blow:0,thrEff:0,cut:false};}
+ else {const ek=registerLabEngine(P.engine); E=createEngine(ek); L=LAB.ENGINES[P.engine];}
+ const car={name:P.name,len:P.len,ht:P.ht,h:1.9*u,wb:4*u,tf:2*u,tr:2*u,rt:0.35*u,style:'plane',m:P.m};
+ const k={key,P,T,E,jet,car,u,m:P.m,p:[pos[0],0,pos[2]],v:[0,0,0],q:qax([0,1,0],yaw||0),w:[0,0,0],t:0,ctl:{thr:0,brk:0,steer:0,hand:0,pitch:0,roll:0,yaw:0,up:0,dn:0},
+  lever:air?0.8:0,ab:false,de:0,da:0,dr:0,alpha:0,beta:0,V:0,M:0,stall:false,onGround:true,crash:null,gearF:P.gear.map(()=>0),propA:0,speed:0,gear:1,rpm:0,thrust:0,power:0};
  const h=T.height(pos[0],pos[2]);
- if(air){k.p[1]=h+600; const f=qrot(k.q,[1,0,0]); k.v=f.map(x=>x*95); k.onGround=false; E.w=P.gov*Math.PI/30;}
- else{const pitch=P.tail?Math.atan2(P.gear[0][1]-P.gear[2][1],P.gear[0][0]-P.gear[2][0]):0; k.q=qmul(qax([0,1,0],yaw||0),qax([0,0,1],-pitch)); k.p[1]=h+(P.tail?1.95:1.85)+0.02;}
+ if(air){k.p[1]=h+(P.jet&&P.m>5000?3000:600); const f=qrot(k.q,[1,0,0]), v0=P.jet?(P.m>30000?180:P.m>5000?220:45):95; k.v=f.map(x=>x*v0); k.onGround=false; if(!P.jet)E.w=P.gov*Math.PI/30;}
+ else{const gy=Math.max(...P.gear.map(g=>-g[1])); const pitch=P.tail?Math.atan2(P.gear[0][1]-P.gear[2][1],P.gear[0][0]-P.gear[2][0]):0; k.q=qmul(qax([0,1,0],yaw||0),qax([0,0,1],-pitch)); k.p[1]=h+gy+0.02;}
  k.vel=k.v; return k;}
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, e=E.e; k.t+=dt;
- if(k.crash){k.v=k.v.map(x=>x*Math.max(0,1-dt*2)); k.w=k.w.map(x=>x*Math.max(0,1-dt*3)); k.p=k.p.map((x,i)=>x+k.v[i]*dt); const gh=T.height(k.p[0],k.p[2]); if(k.p[1]<gh+0.6)k.p[1]=gh+0.6; E.w+=(0-E.w)*dt; k.speed=Math.hypot(...k.v); k.vel=k.v; return;}
- // controls move the surfaces at a finite rate
+function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+=dt;
+ if(k.crash){k.v=k.v.map(x=>x*Math.max(0,1-dt*2)); k.w=k.w.map(x=>x*Math.max(0,1-dt*3)); k.p=k.p.map((x,i)=>x+k.v[i]*dt); const gh=T.height(k.p[0],k.p[2]); if(k.p[1]<gh+0.6*u)k.p[1]=gh+0.6*u; E.w+=(0-E.w)*dt; if(k.jet)k.jet.S.lit=false; k.speed=Math.hypot(...k.v); k.vel=k.v; return;}
+ // controls move the surfaces at a finite rate. Positive de = trailing edge down (nose-down moment); the stick pulls it up.
  const rate=(x,t,r)=>x+Math.max(-r*dt,Math.min(r*dt,t-x));
  k.de=rate(k.de,-c.pitch*0.42,2.2); k.da=rate(k.da,c.roll*0.3,2.5); k.dr=rate(k.dr,c.yaw*0.4,2.0); k.lever=Math.max(0,Math.min(1,k.lever));
  // air data in standard axes (x fwd, y right, z down)
- const vb=qrot(qconj(k.q),k.v), u=vb[0], vS=vb[2], wS=-vb[1], V=Math.max(0.1,Math.hypot(u,vS,wS));
- const alt=k.p[1], rho=1.225*Math.pow(Math.max(0.2,1-2.2558e-5*alt),4.2559), qb=0.5*rho*V*V;
- const a=Math.atan2(wS,Math.max(0.1,u)), b=Math.asin(Math.max(-1,Math.min(1,vS/V)));
+ const vb=qrot(qconj(k.q),k.v), uu=vb[0], vS=vb[2], wS=-vb[1], V=Math.max(0.1,Math.hypot(uu,vS,wS));
+ const alt=k.p[1], A=JETLAB.isaAt(Math.max(0,alt)), rho=A.p/(287.05*A.T), qb=0.5*rho*V*V, M=V/A.a;
+ const a=Math.atan2(wS,Math.max(0.1,uu)), b=Math.asin(Math.max(-1,Math.min(1,vS/V)));
  const p=k.w[0], qS=k.w[2], r=-k.w[1], ph=p*P.b/(2*V), qh=qS*P.c/(2*V), rh=r*P.b/(2*V);
  // lift with stall: linear part, then a smooth drop toward flat-plate lift
- const as=P.amax, lin=P.CL0+P.CLa*a, CLmax=P.CL0+P.CLa*as, post=1.05*Math.sin(2*a);
+ const as=P.amax+(c.flaps?0.02:0), CLa=P.CLa/Math.sqrt(Math.max(0.3,Math.abs(1-Math.min(M,0.95)*Math.min(M,0.95))))*(M>1.05?0.6:1);   // Prandtl–Glauert, then the supersonic drop
+ const lin=P.CL0+CLa*a, CLmax=P.CL0+CLa*as, post=1.05*Math.sin(2*a);
  const sb=Math.min(1,Math.max(0,(Math.abs(a)-as)/0.08)); let CL=Math.abs(a)<as?lin:(1-sb)*Math.sign(a)*CLmax+sb*post; k.stall=Math.abs(a)>as;
- CL+=k.ctl.flaps?0.35:0;
- const CD=P.CD0+(k.ctl.flaps?0.03:0)+CL*CL/(Math.PI*(P.b*P.b/P.S)*P.e)+(k.stall?0.6*Math.sin(Math.abs(a)):0);
+ CL+=c.flaps?0.35:0;
+ const mw=M<P.Mc?0:M<1.1?Math.pow((M-P.Mc)/(1.1-P.Mc),2):1-0.3*Math.min(1,(M-1.1)/0.9);   // wave drag: rises past the critical Mach number, peaks just above Mach 1
+ const CD=P.CD0+P.cdw*mw+(c.flaps?0.03:0)+CL*CL/(Math.PI*(P.b*P.b/P.S)*P.e)+(k.stall?0.6*Math.sin(Math.abs(a)):0)+(c.brk>0.5&&P.jet&&!k.onGround?0.04:0);
  const Lf=qb*P.S*CL, D=qb*P.S*CD, Y=qb*P.S*(P.Cyb*b);
  let X=-D*Math.cos(a)+Lf*Math.sin(a), Z=-Lf*Math.cos(a)-D*Math.sin(a);
  // moments (standard axes); a stalled wing drops one side
  const Lm=qb*P.S*P.b*(P.Clb*b+P.Clp*ph+P.Clr*rh+P.Clda*k.da+(k.stall?0.04*Math.sin(k.t*1.3):0));
  const Mm=qb*P.S*P.c*(P.Cm0+P.Cma*a+P.Cmq*qh+P.Cmde*k.de);
  const Nm=qb*P.S*P.b*(P.Cnb*b+P.Cnr*rh+P.Cndr*k.dr-0.01*ph);
- // engine and propeller: the governor holds rpm; power follows the lever and falls with air density
- const rpmT=k.lever<0.05?e.idle:Math.max(e.idle,P.gov*(0.75+0.25*k.lever)); E.w+=((rpmT*Math.PI/30)-E.w)*Math.min(1,dt*2.5);
- const Tq=engineTorque(E,k.lever,dt), sig=Math.min(1,rho/1.225/0.72);   // supercharger: full power up to its rated height
- const Pw=Math.max(0,Tq*E.w)*sig, Aprop=Math.PI*P.prop*P.prop/4, Tstat=0.85*Math.pow(Pw,2/3)*Math.pow(2*rho*Aprop,1/3);
- const thrust=Math.min(Tstat,0.82*Pw/Math.max(1,u)); X+=thrust; k.thrust=thrust; k.power=Pw;
- // torque reaction and slipstream on the rudder at low speed
- const Lm2=Lm-0.06*Math.min(Pw,3e6)/Math.max(30,E.w)*0, Nm2=Nm+(k.onGround?0:0);
+ let thrust;
+ if(k.jet){ // gas turbine at this Mach number and height; the FADEC follows the lever; X selects the afterburner
+  const J=k.jet; J.acc+=dt; J.S.abCmd=k.ab&&!!J.e.ab;
+  if(J.acc>=1/60){J.C.M=Math.min(M,2.2); J.C.h=Math.max(0,Math.min(18000,alt)); if(!J.S.lit&&!J.S.starting&&!J.S.burst&&k.lever>0.02)JETLAB.jetStart(J.S); JETLAB.jetStep(J.S,J.e,J.C,J.acc,k.lever); J.acc=0;}
+  thrust=Math.max(0,J.S.Fn||0)*P.jet.n; E.w=J.S.n*100*Math.PI/30; E.thrEff=k.lever; k.power=0; k.propA+=J.S.n*dt*40;}
+ else { // engine and propeller: the governor holds rpm; power follows the lever and falls with air density above the supercharger's rated height
+  const e=E.e, rpmT=k.lever<0.05?e.idle:Math.max(e.idle,P.gov*(0.75+0.25*k.lever)); E.w+=((rpmT*Math.PI/30)-E.w)*Math.min(1,dt*2.5);
+  const Tq=engineTorque(E,k.lever,dt), sig=Math.min(1,rho/1.225/0.72);
+  const Pw=Math.max(0,Tq*E.w)*sig, Aprop=Math.PI*P.prop*P.prop/4, Tstat=0.85*Math.pow(Pw,2/3)*Math.pow(2*rho*Aprop,1/3);
+  thrust=Math.min(Tstat,0.82*Pw/Math.max(1,uu))*(M>0.7?Math.max(0.2,1-(M-0.7)*3):1); k.power=Pw; k.propA+=E.w*P.gearR*dt;}
+ X+=thrust; k.thrust=thrust;
  // to world axes: forces (X, -Z, Y), moments (L, -N, M)
- const Fb=[X,-Z,Y], Mb=[Lm2,-Nm2,Mm];
+ const Fb=[X,-Z,Y], Mb=[Lm,-Nm,Mm];
  let F=qrot(k.q,Fb); F[1]-=k.m*g;
  // landing gear: spring-damper contacts with rolling friction, brakes, tailwheel/nosewheel steering
  let Mg=[0,0,0]; k.onGround=false; const wW=qrot(k.q,k.w);
  P.gear.forEach((gp,i)=>{const wp=qrot(k.q,gp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]], gh=T.height(pt[0],pt[2]), pen=gh-pt[1];
   if(pen<=0){k.gearF[i]=0;return;} k.onGround=true;
   const cw=cross(wW,wp), vp=[k.v[0]+cw[0],k.v[1]+cw[1],k.v[2]+cw[2]];
-  const kk=k.m*g*12/(P.gear.length), Fn=Math.max(0,kk*pen-k.m*3.5*vp[1]); k.gearF[i]=Fn;
+  const kk=k.m*g*12/(P.gear.length*u), Fn=Math.max(0,kk*pen-k.m*3.5/Math.sqrt(u)*vp[1]); k.gearF[i]=Fn;
   const fwd=qrot(k.q,[1,0,0]), fl=Math.hypot(fwd[0],fwd[2])||1, fx=[fwd[0]/fl,0,fwd[2]/fl], sd=[-fx[2],0,fx[0]];
   const vf=vp[0]*fx[0]+vp[2]*fx[2], vs=vp[0]*sd[0]+vp[2]*sd[2], steerWheel=(P.tail&&i===2)||(!P.tail&&i===0);
   const mu=0.8, brake=(!steerWheel&&c.brk>0.05)?c.brk*0.5:0.02, Ffwd=-Math.sign(vf)*Math.min(Math.abs(vf)*k.m*2,mu*Fn*brake);
@@ -211,57 +231,82 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, e=E.e; k.t+
   const Fw=[fx[0]*Ffwd+sd[0]*Fside,Fn,fx[2]*Ffwd+sd[2]*Fside]; F=F.map((x,j)=>x+Fw[j]);
   const m=cross(wp,Fw); Mg=Mg.map((x,j)=>x+m[j]);
   if(Fn>k.m*g*6)k.crash={msg:'Hit the ground too hard'};});
- // a belly, wing or nose touching the ground
- for(const bp of [[P.len*0.45,0,0],[0,-0.5,P.b/2],[0,-0.5,-P.b/2],[0,-1.1,0]]){const wp=qrot(k.q,bp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]]; if(pt[1]<T.height(pt[0],pt[2])-0.05&&Math.hypot(...k.v)>4)k.crash={msg:bp[0]>1?'Propeller strike':'Wing or belly hit the ground'};}
+ // a nose, wing tip or belly touching the ground
+ const gd=Math.max(...P.gear.map(g=>-g[1])), ty=Math.max(-0.85*gd,-0.45*u+P.b/2*Math.tan(P.dih||0));
+ for(const bp of [[P.len*0.45,0,0],[0,ty,P.b/2],[0,ty,-P.b/2],[0,-0.8*gd,0]]){const wp=qrot(k.q,bp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]]; if(pt[1]<T.height(pt[0],pt[2])-0.05*u&&Math.hypot(...k.v)>4)k.crash={msg:bp[0]>1?(P.jet?'Nose hit the ground':'Propeller strike'):'Wing or belly hit the ground'};}
  // integrate
  k.v=k.v.map((x,i)=>x+F[i]/k.m*dt); k.p=k.p.map((x,i)=>x+k.v[i]*dt);
- const Mw=[...Mb.map((x,i)=>x)]; const Mgb=qrot(qconj(k.q),Mg); const Mt=[Mw[0]+Mgb[0],Mw[1]+Mgb[1],Mw[2]+Mgb[2]];
+ const Mgb=qrot(qconj(k.q),Mg), Mt=[Mb[0]+Mgb[0],Mb[1]+Mgb[1],Mb[2]+Mgb[2]];
  const I=P.I, wv=k.w, Iw=[I[0]*wv[0],I[1]*wv[1],I[2]*wv[2]], gyro=cross(wv,Iw);
  k.w=k.w.map((x,i)=>x+(Mt[i]-gyro[i])/I[i]*dt);
  const wq=[0,k.w[0],k.w[1],k.w[2]], dq=qmul(k.q,wq); k.q=qn(k.q.map((x,i)=>x+0.5*dq[i]*dt));
- k.alpha=a; k.beta=b; k.V=V; k.rho=rho; k.speed=u; k.vel=k.v; k.propA+=E.w*P.gearR*dt; k.rpm=E.w*30/Math.PI;}
+ k.alpha=a; k.beta=b; k.V=V; k.M=M; k.rho=rho; k.speed=uu; k.vel=k.v; k.rpm=E.w*30/Math.PI;}
 
-// ---- plane model: fuselage truss, wing spars and ribs, tail, moving control surfaces, engine and propeller, gear ----
+// ---- plane model: fuselage truss, wing spars and ribs, tail, moving control surfaces, engine with propeller or jet engines, gear ----
 function plane3D(k){
- const P=k.P, root=new THREE.Group(), body=new THREE.Group(); root.add(body);
+ const P=k.P, u=k.u, root=new THREE.Group(), body=new THREE.Group(); root.add(body);
  const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:0.55,roughness:0.45},o||{}));
- const alu=M(0xb9c0c7), dark=M(0x2a2e33), ctrl=M(0xe8a317,{metalness:0.3}), rubber=M(0x151617,{roughness:0.95,metalness:0});
+ const alu=M(0xb9c0c7), dark=M(0x2a2e33), ctrl=M(0xe8a317,{metalness:0.3}), rubber=M(0x151617,{roughness:0.95,metalness:0}), hot=M(0x8a5a3a,{metalness:0.8,roughness:0.35});
  const V3=(x,y,z)=>new THREE.Vector3(x,y,z), Y0=V3(0,1,0);
- const T=(g,a,b,r,m)=>{const d=b.clone().sub(a), L=d.length(); if(L<1e-4)return; const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,8),m||alu); o.position.copy(a).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; g.add(o); return o;};
- const L=P.len, xN=L*0.36, xT=xN-L, cs=P.c, hb=P.b/2;
+ const T=(g,a,b,r,m)=>{const d=b.clone().sub(a), L=d.length(); if(L<1e-4)return; const o=new THREE.Mesh(new THREE.CylinderGeometry(r*u,r*u,L,8),m||alu); o.position.copy(a).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; g.add(o); return o;};
+ const L=P.len, xN=L*0.36, xT=xN-L, hb=P.b/2, tp=P.taper||0.55, cr=2*P.c/(1+tp), tsw=Math.tan((P.swp||0)*Math.PI/180);
  // fuselage: four longerons with formers
- const sec=f=>{const x=xN-f*L, w=0.48*Math.sin(Math.PI*Math.min(1,0.15+f)*0.95)*(f<0.1?0.8:1), hh=0.62*Math.sin(Math.PI*Math.min(1,0.12+f)*0.9); return [x,Math.max(0.12,w),Math.max(0.12,hh)];};
- const N=14; let prev=null; for(let i=0;i<=N;i++){const [x,w,hh]=sec(i/N), pts=[V3(x,hh*0.9,-w),V3(x,hh*0.9,w),V3(x,-hh,w),V3(x,-hh,-w)];
+ const sec=f=>{const x=xN-f*L, w=0.48*u*Math.sin(Math.PI*Math.min(1,0.15+f)*0.95)*(f<0.1?0.8:1), hh=0.62*u*Math.sin(Math.PI*Math.min(1,0.12+f)*0.9); return [x,Math.max(0.12*u,w),Math.max(0.12*u,hh)];};
+ const N=P.len>20?20:14; let prev=null; for(let i=0;i<=N;i++){const [x,w,hh]=sec(i/N), pts=[V3(x,hh*0.9,-w),V3(x,hh*0.9,w),V3(x,-hh,w),V3(x,-hh,-w)];
   for(let j=0;j<4;j++)T(body,pts[j],pts[(j+1)%4],0.012); if(prev){for(let j=0;j<4;j++)T(body,prev[j],pts[j],0.016); T(body,prev[0],pts[2],0.008);} prev=pts;}
- // canopy hoop and windscreen frame
- const xc=xN-L*0.38; T(body,V3(xc,0.5,-0.3),V3(xc-0.2,0.95,0),0.015); T(body,V3(xc-0.2,0.95,0),V3(xc,0.5,0.3),0.015); T(body,V3(xc-0.2,0.95,0),V3(xc-1.2,0.62,0),0.015);
- // wing: main and rear spar with ribs; planform by type
- const chordAt=s=>P.sweep==='ellipse'?cs*Math.sqrt(Math.max(0.04,1-s*s)):cs*(1-0.45*s), y0=-0.45;
- for(const sd of [-1,1]){let pr=null; for(let i=0;i<=10;i++){const s=i/10, ch=chordAt(s), z=sd*(0.4+s*(hb-0.4)), le=0.25*cs-(P.sweep==='ellipse'?0.25*ch:0.05*s*cs), te=le-ch, yy=y0+s*0.35;
-   const a=V3(le,yy,z), b=V3(te,yy,z), sp=V3(le-0.27*ch,yy+0.06,z); T(body,a,b,0.01); T(body,sp,V3(le-0.27*ch,yy-0.06,z),0.01);
+ // canopy or flight-deck window frame
+ const xc=xN-L*P.cock, [, cw, ch]=sec(P.cock); T(body,V3(xc,ch*0.8,-cw*0.6),V3(xc-0.2*u,ch*1.25,0),0.015); T(body,V3(xc-0.2*u,ch*1.25,0),V3(xc,ch*0.8,cw*0.6),0.015); T(body,V3(xc-0.2*u,ch*1.25,0),V3(xc-1.2*u,ch*0.95,0),0.015);
+ // wing: front and rear spar with ribs; elliptical or tapered and swept planform
+ const chordAt=s=>P.sweep==='ellipse'?P.c*1.12*Math.sqrt(Math.max(0.04,1-s*s)):cr*(1-(1-tp)*s), leAt=s=>P.sweep==='ellipse'?0.25*P.c-0.25*chordAt(s):0.3*cr-s*hb*tsw, y0=-0.45*u;
+ const zr=Math.min(0.4*u,hb*0.2);
+ for(const sd of [-1,1]){let pr=null; for(let i=0;i<=10;i++){const s=i/10, ch=chordAt(s), z=sd*(zr+s*(hb-zr)), le=leAt(s), te=le-ch, yy=y0+s*hb*Math.tan(P.dih||0);
+   const a=V3(le,yy,z), b=V3(te,yy,z), sp=V3(le-0.27*ch,yy+0.03*ch,z); T(body,a,b,0.01); T(body,sp,V3(le-0.27*ch,yy-0.03*ch,z),0.01);
    if(pr){T(body,pr[0],a,0.012); T(body,pr[2],sp,0.022); T(body,pr[1],b,0.01);} pr=[a,b,sp];}
-  // aileron: outer trailing edge, hinged
-  const ai=new THREE.Group(), z0=sd*(0.55*hb), z1=sd*(0.95*hb), ch0=chordAt(0.55), te0=0.25*cs-(P.sweep==='ellipse'?0.25*ch0:0.05*0.55*cs)-ch0;
-  ai.position.set(te0+0.28*ch0,y0+0.55*0.35,0); const box=new THREE.Mesh(new THREE.BoxGeometry(0.25*ch0,0.03,Math.abs(z1-z0)),ctrl); box.position.set(-0.13*ch0,0,(z0+z1)/2); ai.add(box); body.add(ai); (k._ail=k._ail||[]).push([ai,sd]);}
- // tail: tailplane with elevator, fin with rudder
- const xtp=xT+0.9, el=new THREE.Group(); el.position.set(xtp-0.55,0.1,0); body.add(el);
- for(const sd of [-1,1]){T(body,V3(xtp,0.1,0),V3(xtp-0.15,0.12,sd*1.6),0.02); T(body,V3(xtp-0.55,0.1,0),V3(xtp-0.5,0.12,sd*1.55),0.015); T(body,V3(xtp-0.15,0.12,sd*1.6),V3(xtp-0.5,0.12,sd*1.55),0.012);
-  const eb=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.025,1.5),ctrl); eb.position.set(-0.22,0.01,sd*0.8); el.add(eb);}
- const rud=new THREE.Group(); rud.position.set(xT+0.35,0.3,0); body.add(rud);
- T(body,V3(xT+0.95,0.3,0),V3(xT+0.55,1.6,0),0.02); T(body,V3(xT+0.55,1.6,0),V3(xT+0.3,1.6,0),0.015); T(body,V3(xT+0.35,0.3,0),V3(xT+0.3,1.6,0),0.015);
- const rb=new THREE.Mesh(new THREE.BoxGeometry(0.45,1.25,0.03),ctrl); rb.position.set(-0.22,0.62,0); rud.add(rb);
- // engine on its bearers, crank along the fuselage, and the propeller
- const EM=makeEngine3D(k.E.key); if(EM){EM.group.rotation.y=Math.PI/2; EM.group.position.set(xN-EM.len/2-0.35,0.05,0); if(P.engine==='cyclone'){EM.group.rotation.set(0,Math.PI/2,0);} body.add(EM.group); k.EM=EM;}
- for(const sd of [-1,1]){T(body,V3(xN-0.2,-0.25,sd*0.3),V3(xN-L*0.25,-0.35,sd*0.45),0.02,dark); T(body,V3(xN-0.2,0.25,sd*0.3),V3(xN-L*0.25,0.35,sd*0.45),0.02,dark);}
- const prop=new THREE.Group(); prop.position.set(xN+0.15,0.05,0); body.add(prop);
- const nb=P.engine==='merlin'?3:3; for(let i=0;i<nb;i++){const bl=new THREE.Mesh(new THREE.BoxGeometry(0.06,P.prop/2,0.18),dark); bl.position.y=P.prop/4; const g=new THREE.Group(); g.rotation.x=i/nb*Math.PI*2; bl.rotation.y=0.35; g.add(bl); prop.add(g);}
- const spin=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.45,16),M(0xe8251a)); spin.rotation.z=-Math.PI/2; spin.position.x=0.2; prop.add(spin);
- const disc=new THREE.Mesh(new THREE.CircleGeometry(P.prop/2,48),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:0.12,side:THREE.DoubleSide,depthWrite:false})); disc.rotation.y=Math.PI/2; prop.add(disc);
+  // aileron: outer trailing edge on a hinge along the span
+  const s0=0.55, s1=0.95, h0=V3(leAt(s0)-chordAt(s0)*0.72,y0+s0*hb*Math.tan(P.dih||0),sd*(zr+s0*(hb-zr))), h1=V3(leAt(s1)-chordAt(s1)*0.72,y0+s1*hb*Math.tan(P.dih||0),sd*(zr+s1*(hb-zr)));
+  const ai=new THREE.Group(); ai.position.copy(h0); const ax=h1.clone().sub(h0), axL=ax.length(); ax.normalize(); ai.userData.axis=ax;
+  const box=new THREE.Mesh(new THREE.BoxGeometry(0.26*chordAt(0.75),0.02*u,axL),ctrl); const mid=new THREE.Group(); mid.rotation.y=Math.atan2(sd*ax.x,sd*ax.z); box.position.set(-0.13*chordAt(0.75),0,sd*axL/2); mid.add(box); ai.add(mid); body.add(ai); (k._ail=k._ail||[]).push([ai,sd]);}
+ // tail: tailplane with elevator (low, or on top of the fin for a T-tail), fin with rudder
+ const xtp=xT+0.9*u, tY=P.tTail?1.6*u:0.1*u, el=new THREE.Group(); el.position.set(xtp-0.55*u,tY,0); body.add(el);
+ for(const sd of [-1,1]){T(body,V3(xtp,tY,0),V3(xtp-0.15*u,tY+0.02*u,sd*1.6*u),0.02); T(body,V3(xtp-0.55*u,tY,0),V3(xtp-0.5*u,tY+0.02*u,sd*1.55*u),0.015); T(body,V3(xtp-0.15*u,tY+0.02*u,sd*1.6*u),V3(xtp-0.5*u,tY+0.02*u,sd*1.55*u),0.012);
+  const eb=new THREE.Mesh(new THREE.BoxGeometry(0.4*u,0.025*u,1.5*u),ctrl); eb.position.set(-0.22*u,0.01*u,sd*0.8*u); el.add(eb);}
+ const rud=new THREE.Group(); rud.position.set(xT+0.35*u,0.3*u,0); body.add(rud);
+ T(body,V3(xT+0.95*u,0.3*u,0),V3(xT+0.55*u,1.6*u,0),0.02); T(body,V3(xT+0.55*u,1.6*u,0),V3(xT+0.3*u,1.6*u,0),0.015); T(body,V3(xT+0.35*u,0.3*u,0),V3(xT+0.3*u,1.6*u,0),0.015);
+ const rb=new THREE.Mesh(new THREE.BoxGeometry(0.45*u,1.25*u,0.03*u),ctrl); rb.position.set(-0.22*u,0.62*u,0); rud.add(rb);
+ const spinners=[], flames=[];
+ if(P.jet){ // gas turbines: casing, spinning fan or compressor face, nozzle, and the afterburner flame
+  const e=JETLAB.JETS[P.jet.engine], vs=P.jet.engine==='p100'?2.2:1, D=(e.dFan?e.dFan*1.25:e.dia)*vs, Ln=e.len*vs;
+  for(const ps of P.jet.pos){const g=new THREE.Group(); g.position.set(ps[0],ps[1],ps[2]); body.add(g); const R=D/2, x0=Ln/2, x1=-Ln/2;
+   const ring=(x,r)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(r,0.02*D,6,28),dark); o.rotation.y=Math.PI/2; o.position.x=x; g.add(o);};
+   ring(x0,R); ring(0,R*0.95); ring(x1,R*0.75);
+   for(let i=0;i<8;i++){const a=i/8*Math.PI*2, c0=Math.cos(a), s0=Math.sin(a); const tb=(p0,p1)=>{const d=p1.clone().sub(p0), l=d.length(), o=new THREE.Mesh(new THREE.CylinderGeometry(0.012*D,0.012*D,l,5),dark); o.position.copy(p0).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.normalize()); g.add(o);};
+    tb(V3(x0,R*c0,R*s0),V3(0,R*0.95*c0,R*0.95*s0)); tb(V3(0,R*0.95*c0,R*0.95*s0),V3(x1,R*0.75*c0,R*0.75*s0));}
+   const fan=new THREE.Group(); fan.position.x=x0-0.05*D; g.add(fan); const nb=e.bl&&e.bl.fan?e.bl.fan:Math.min(16,e.bl.comp);
+   for(let i=0;i<nb;i++){const bl=new THREE.Mesh(new THREE.BoxGeometry(0.01*D,R*0.8,0.09*D),alu); bl.position.y=R*0.5; const h=new THREE.Group(); h.rotation.x=i/nb*Math.PI*2; bl.rotation.y=0.5; h.add(bl); fan.add(h);}
+   const cone=new THREE.Mesh(new THREE.ConeGeometry(R*0.3,R*0.6,16),dark); cone.rotation.z=-Math.PI/2; cone.position.x=0.25*D; fan.add(cone); spinners.push(fan);
+   const nz=new THREE.Mesh(new THREE.CylinderGeometry(R*0.72,R*0.62,0.2*Ln,20,1,true),hot); nz.rotation.z=Math.PI/2; nz.position.x=x1-0.1*Ln; g.add(nz);
+   const fl=new THREE.Mesh(new THREE.ConeGeometry(R*0.6,Ln*1.1,16,1,true),new THREE.MeshBasicMaterial({color:0xff8a3a,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+   fl.rotation.z=Math.PI/2; fl.position.x=x1-0.2*Ln-Ln*0.55; g.add(fl); flames.push(fl);
+   if(!P.jet.inside)for(const s of [-1,1])T(body,V3(ps[0]+0.3*Ln,ps[1]+R,ps[2]+s*0.2*R),V3(ps[0]+0.1*Ln,y0+0.15*u,ps[2]),0.03);}}
+ else { // piston engine on its bearers, crank along the fuselage, and the propeller
+  const EM=makeEngine3D(k.E.key); if(EM){EM.group.rotation.y=Math.PI/2; EM.group.position.set(xN-EM.len/2-0.35,0.05,0); body.add(EM.group); k.EM=EM;}
+  for(const sd of [-1,1]){T(body,V3(xN-0.2,-0.25,sd*0.3),V3(xN-L*0.25,-0.35,sd*0.45),0.02,dark); T(body,V3(xN-0.2,0.25,sd*0.3),V3(xN-L*0.25,0.35,sd*0.45),0.02,dark);}
+  const prop=new THREE.Group(); prop.position.set(xN+0.15,0.05,0); body.add(prop);
+  for(let i=0;i<3;i++){const bl=new THREE.Mesh(new THREE.BoxGeometry(0.06,P.prop/2,0.18),dark); bl.position.y=P.prop/4; const g=new THREE.Group(); g.rotation.x=i/3*Math.PI*2; bl.rotation.y=0.35; g.add(bl); prop.add(g);}
+  const spin=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.45,16),M(0xe8251a)); spin.rotation.z=-Math.PI/2; spin.position.x=0.2; prop.add(spin);
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(P.prop/2,48),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:0.12,side:THREE.DoubleSide,depthWrite:false})); disc.rotation.y=Math.PI/2; prop.add(disc);
+  k._prop=prop; k._disc=disc;}
  // landing gear legs and wheels
- P.gear.forEach((gp,i)=>{const top=V3(gp[0],-0.35,gp[2]*0.6), w=V3(gp[0],gp[1]+0.3,gp[2]); T(body,top,w,0.04,dark);
-  const wh=new THREE.Mesh(new THREE.TorusGeometry(i===(P.tail?2:0)&&P.tail?0.1:0.24,i===(P.tail?2:0)&&P.tail?0.05:0.09,10,24),rubber); wh.position.copy(w); body.add(wh);});
+ P.gear.forEach((gp,i)=>{const small=P.tail&&i===2, top=V3(gp[0],-0.35*u,gp[2]*0.6), w=V3(gp[0],gp[1]+0.3*u,gp[2]); T(body,top,w,0.04,dark);
+  const wh=new THREE.Mesh(new THREE.TorusGeometry((small?0.1:0.24)*u,(small?0.05:0.09)*u,10,24),rubber); wh.position.copy(w); body.add(wh);});
+ const q=new THREE.Quaternion();
  function update(kk,dt){root.position.set(kk.p[0],kk.p[1],kk.p[2]); root.quaternion.set(kk.q[1],kk.q[2],kk.q[3],kk.q[0]);
-  prop.rotation.x=-kk.propA; disc.material.opacity=kk.rpm>600?0.14:0;
-  for(const [ai,sd] of k._ail)ai.rotation.z=-sd*kk.da; el.rotation.z=-kk.de; rud.rotation.y=kk.dr;
+  if(k._prop){k._prop.rotation.x=-kk.propA; k._disc.material.opacity=kk.rpm>600?0.14:0;}
+  for(const s of spinners)s.rotation.x=-kk.propA;
+  const ab=kk.jet?kk.jet.S.ab||0:0; for(const f of flames){f.material.opacity=ab*0.75; f.scale.set(1,0.4+0.6*ab,1);}
+  // ailerons on their span-wise hinges: the right one goes up for a roll to the right
+  for(const [ai,sd] of k._ail){q.setFromAxisAngle(ai.userData.axis,-kk.da); ai.quaternion.copy(q);}
+  // elevator: positive de = trailing edge down. Pulling back gives negative de, so the trailing edge goes up and the tail goes down.
+  el.rotation.z=kk.de; rud.rotation.y=kk.dr;
   if(k.EM)k.EM.step(kk.E.w*dt);}
  return {root,update};}
