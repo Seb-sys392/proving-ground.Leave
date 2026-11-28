@@ -171,10 +171,10 @@ const side=$('side'), tgl=$('toggleSide'); const syncSide=()=>{side.classList.to
 tgl.onclick=()=>{S.side=!S.side;syncSide();save();};
 // ---------- sound: engine + shocks + tyres in one worklet ----------
 let AU=null;
-function worldSynth(sr){const a=shockSynth(sr), b=engSynth(sr), tl=new Float32Array(4096), tr=new Float32Array(4096);
+function worldSynth(sr,A,B){A=A||shockSynth;B=B||engSynth; const a=A(sr), b=B(sr), tl=new Float32Array(4096), tr=new Float32Array(4096);
  return {msg(m){if(m.type==='eng'||m.type==='ecfg')b.msg(m); else a.msg(m);}, proc(L,R,n){a.proc(L,R,n); b.proc(tl,tr,n); for(let i=0;i<n;i++){L[i]=Math.tanh(L[i]+tl[i]); if(R)R[i]=Math.tanh(R[i]+tr[i]);}}};}
 async function startAudio(){const Ctx=window.AudioContext||window.webkitAudioContext; if(!Ctx)return null; const ctx=new Ctx(); await ctx.resume(); let post,node;
- try{const src=shockSynth.toString()+';'+engSynth.toString()+';'+worldSynth.toString()+`;class P extends AudioWorkletProcessor{constructor(){super();this.s=worldSynth(sampleRate);this.port.onmessage=e=>this.s.msg(e.data);}process(i,o){const L=o[0][0],R=o[0][1]||null;this.s.proc(L,R,L.length);return true;}}registerProcessor('world-synth',P);`;
+ try{const src='const S=('+shockSynth.toString()+'),E=('+engSynth.toString()+'),W=('+worldSynth.toString()+');'+`class P extends AudioWorkletProcessor{constructor(){super();this.s=W(sampleRate,S,E);this.port.onmessage=e=>this.s.msg(e.data);}process(i,o){const L=o[0][0],R=o[0][1]||null;this.s.proc(L,R,L.length);return true;}}registerProcessor('world-synth',P);`;
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'application/javascript'}))); node=new AudioWorkletNode(ctx,'world-synth',{numberOfInputs:0,outputChannelCount:[2]}); node.connect(ctx.destination); post=m=>node.port.postMessage(m);}
  catch(e){const syn=worldSynth(ctx.sampleRate); node=ctx.createScriptProcessor(1024,0,2); node.onaudioprocess=ev=>syn.proc(ev.outputBuffer.getChannelData(0),ev.outputBuffer.getChannelData(1),ev.outputBuffer.length); node.connect(ctx.destination); post=m=>syn.msg(m);}
  return {ctx,post};}
