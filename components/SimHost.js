@@ -1,0 +1,34 @@
+'use client';
+import { useEffect, useRef } from 'react';
+
+let corePromise = null;
+// three.js and the simulation core load once per tab, only on pages that need them
+export function loadCore() {
+  if (!corePromise) corePromise = Promise.all([import('three'), import('@/lib/sim/core')]).then(([THREE, m]) => ({ core: m.buildSimCore(THREE), THREE }));
+  return corePromise;
+}
+
+/** Renders a simulation page's markup, then starts its controller. `kind` is 'world' or 'lab'. */
+export default function SimHost({ kind, css, html, opts, hooks, onReady, children }) {
+  const hooksRef = useRef(hooks); hooksRef.current = hooks;
+  const readyRef = useRef(onReady); readyRef.current = onReady;
+  useEffect(() => {
+    let api = null, gone = false;
+    const proxy = new Proxy({}, { get: (_, k) => (...a) => hooksRef.current && hooksRef.current[k] && hooksRef.current[k](...a), has: (_, k) => !!(hooksRef.current && hooksRef.current[k]) });
+    loadCore().then(({ core, THREE }) => {
+      if (gone) return;
+      api = kind === 'world' ? core.startWorld(opts || {}, proxy) : core.startLab(opts || {}, proxy);
+      readyRef.current && readyRef.current(api, core, THREE);
+    }).catch((e) => { console.error(e); const st = document.getElementById('start'); if (st) { const p = st.querySelector('p'); if (p) p.textContent = 'The simulation could not start: ' + e.message; } });
+    return () => { gone = true; if (api) api.stop(); };
+    // the controller is started once per mount; parents remount with a key to restart it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{ __html: css }} />
+      <div className={`sim-${kind}`} dangerouslySetInnerHTML={{ __html: html }} />
+      {children}
+    </>
+  );
+}

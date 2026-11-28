@@ -1,0 +1,26 @@
+'use client';
+import Link from 'next/link';
+import SimHost from './SimHost';
+import { WORLD_CSS, WORLD_HTML } from '@/lib/sim/worldMarkup';
+
+/** The driving world with a React overlay layer on top. */
+export default function World({ opts, hooks, onReady, title, children }) {
+  return (
+    <SimHost kind="world" css={WORLD_CSS + OVERLAY_CSS} html={WORLD_HTML} opts={opts} hooks={hooks} onReady={onReady}>
+      <div className="ov-top">
+        <Link href="/race" className="ov-exit" prefetch={false}>← Menu</Link>
+        {title && <span className="ov-title">{title}</span>}
+      </div>
+      {children}
+    </SimHost>
+  );
+}
+
+const OVERLAY_CSS = `
+.ov-top{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:40;display:flex;gap:8px;align-items:center;pointer-events:auto}
+.ov-exit,.ov-title{font:600 13px Inter,system-ui,sans-serif;padding:6px 12px;border-radius:999px;background:rgba(10,12,14,.72);color:#fff;text-decoration:none;white-space:nowrap}
+.ov-exit:hover{background:#e8251a}
+.ov-panel{position:fixed;z-index:40;background:rgba(10,12,14,.78);color:#fff;border-radius:12px;padding:10px 14px;font:14px/1.35 Inter,system-ui,sans-serif;backdrop-filter:blur(6px)}
+.ov-panel b{font-variant-numeric:tabular-nums}
+@media(max-width:760px){.ov-title{display:none}}
+`;
