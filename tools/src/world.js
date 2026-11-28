@@ -78,6 +78,19 @@ function buildWorld(){const sc=R.scene, step=2, N=Math.floor((T.N-1)/step)+1;
  for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const a=j*N+i,b=a+1,c=a+N,d=c+1;idx.push(a,c,b,b,c,d);}
  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3)); g.setIndex(idx); g.computeVertexNormals();
  const ground=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true})); ground.receiveShadow=true; sc.add(ground);
+ // the wider world: one coarse mesh (50 m) around the detailed 2 km square, and a skirt under the square's edge to hide seams
+ {const E=T.EXT, st=50, M=Math.round(2*E/st)+1, op=new Float32Array(M*M*3), oc=new Float32Array(M*M*3), oi=[];
+  for(let j=0;j<M;j++)for(let i=0;i<M;i++){const x=-E+i*st, z=-E+j*st, k=(j*M+i)*3, h=T.base(x,z); op[k]=x; op[k+1]=h-0.3; op[k+2]=z;
+   const dw=T.deserty(x,z), snow=Math.min(1,Math.max(0,(h-520)/120)), rockF=Math.min(1,Math.max(0,(h-300)/150)), gr=T.SURF[0].col, sa=T.SURF[3].col, v=0.9+0.2*((Math.sin(x*0.013)*Math.cos(z*0.011)+1)/2);
+   let c=[gr[0]*(1-dw)+sa[0]*dw,gr[1]*(1-dw)+sa[1]*dw,gr[2]*(1-dw)+sa[2]*dw]; c=c.map((q,n)=>q*(1-rockF)+[0.42,0.4,0.38][n]*rockF); c=c.map(q=>q*(1-snow)+0.95*snow);
+   oc[k]=c[0]*v; oc[k+1]=c[1]*v; oc[k+2]=c[2]*v;}
+  for(let j=0;j<M-1;j++)for(let i=0;i<M-1;i++){const x0=-E+i*st, z0=-E+j*st; if(x0>=-1000&&x0+st<=1000&&z0>=-1000&&z0+st<=1000)continue; const a=j*M+i,b=a+1,c=a+M,d=c+1; oi.push(a,c,b,b,c,d);}
+  const og=new THREE.BufferGeometry(); og.setAttribute('position',new THREE.BufferAttribute(op,3)); og.setAttribute('color',new THREE.BufferAttribute(oc,3)); og.setIndex(oi); og.computeVertexNormals();
+  const om=new THREE.Mesh(og,new THREE.MeshLambertMaterial({vertexColors:true})); om.receiveShadow=true; sc.add(om);
+  const sp=[], scl=[], si=[]; const edgeP=[]; for(let t=-1000;t<1000;t+=4)edgeP.push([t,-1000]); for(let t=-1000;t<1000;t+=4)edgeP.push([1000,t]); for(let t=1000;t>-1000;t-=4)edgeP.push([t,1000]); for(let t=1000;t>-1000;t-=4)edgeP.push([-1000,t]);
+  edgeP.forEach(([x,z],n)=>{const h=T.base(x,z), c=T.SURF[x>440?3:0].col; sp.push(x,h-0.05,z,x,h-25,z); scl.push(...c,...c); const m=edgeP.length, a=2*n, b=2*((n+1)%m); si.push(a,a+1,b,b,a+1,b+1);});
+  const sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3)); sg.setAttribute('color',new THREE.Float32BufferAttribute(scl,3)); sg.setIndex(si); sg.computeVertexNormals();
+  sc.add(new THREE.Mesh(sg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));}
  // ribbons: circuit (asphalt, centre line, kerbs) and gravel stage
  const ribbon=(path,closed,w0,w1,colorAt,lift)=>{const n=path.length, m=closed?n+1:n, P=new Float32Array(m*2*3), Cl=new Float32Array(m*2*3), I=[];
   for(let k=0;k<m;k++){const a=path[k%n], b=path[(k+1)%n]||path[k-1], dir=closed||k<n-1?[b[0]-a[0],b[1]-a[1]]:[a[0]-path[k-1][0],a[1]-path[k-1][1]], L=Math.hypot(dir[0],dir[1])||1, nx=-dir[1]/L, nz=dir[0]/L;
@@ -149,7 +162,7 @@ function inputs(dt){
  hand=h; const k=veh.ctl; k.thr=veh.gear===-1?brk:thr; k.brk=veh.gear===-1?thr:brk; k.steer=steer; k.hand=hand; if(frozen){k.thr=0;k.brk=1;k.hand=1;}}
 function rideInputs(dt,tT,bT,sT,h,analog,gp){const k=ride.ctl;
  if(KIND==='bike'){thr+=Math.max(-dt*8,Math.min(dt*(analog?20:5),tT-thr)); brk+=Math.max(-dt*10,Math.min(dt*(analog?20:6),bT-brk));
-  steer=analog?sT:steer+Math.max(-dt*2.5,Math.min(dt*2.5,sT-steer)); k.thr=thr; k.brk=brk; k.steer=steer; k.hand=h; return;}
+  steer=analog?sT:steer+Math.max(-dt*6,Math.min(dt*6,sT-steer)); k.thr=thr; k.brk=brk; k.steer=steer; k.hand=h; return;}
  // plane: pitch on W/S or arrows (S and down pull the nose up), roll A/D, rudder Q/E, throttle Shift/Ctrl, brakes B/Space
  let pitch=((keys.has('KeyS')||keys.has('ArrowDown'))?1:0)-((keys.has('KeyW')||keys.has('ArrowUp'))?1:0), roll=((keys.has('KeyD')||keys.has('ArrowRight')||touch.R)?1:0)-((keys.has('KeyA')||keys.has('ArrowLeft')||touch.L)?1:0);
  let yaw=(keys.has('KeyE')?1:0)-(keys.has('KeyQ')?1:0), lev=(keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.G?1:0)-(keys.has('ControlLeft')||keys.has('ControlRight')||touch.B?1:0);
@@ -181,7 +194,7 @@ function camera(dt){const c=R.cam, car=veh.car, p=new THREE.Vector3(...veh.p), e
  const gy=T.height(pos.x,pos.z)+0.4; if(pos.y<gy)pos.y=gy;
  if(camSnap){camPos.copy(pos);camLook.copy(look);camSnap=false;} else {camPos.lerp(pos,k);camLook.lerp(look,k);}
  c.position.copy(camPos); c.up.set(0,1,0); if(S.cam==='cockpit'){c.up.set(ey[0],ey[1],ey[2]);} c.lookAt(camLook);
- c.fov=S.cam==='cockpit'?70:58; if(KIND==='plane'&&c.far<20000){c.far=20000; if(R.scene.fog){R.scene.fog.near=800; R.scene.fog.far=9000;}} c.updateProjectionMatrix();
+ c.fov=S.cam==='cockpit'?70:58; if(KIND==='plane'&&c.far<20000){c.far=20000; if(R.scene.fog){R.scene.fog.near=900; R.scene.fog.far=7500;}} if(KIND!=='plane'&&c.far<6000){c.far=6000; if(R.scene.fog){R.scene.fog.near=300; R.scene.fog.far=2600;}} c.updateProjectionMatrix();
  R.sun.position.set(p.x+80,p.y+140,p.z+40); R.sun.target.position.copy(p);}
 // ---------- side panel ----------
 const toggle=(id,key,on,off,cb)=>{const b=$(id);const sync=()=>{b.setAttribute('aria-pressed',String(!!S[key]));b.textContent=S[key]?on:off;};sync();b.onclick=()=>{S[key]=!S[key];sync();save();cb&&cb();};};

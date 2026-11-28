@@ -77,10 +77,10 @@ function bikeStep(k,dt){const B=k.B, g=9.81, c=k.ctl, E=k.E, e=E.e, L=B.wb, V=k.
  if(k.th>1.25){k.crash={msg:'Looped the wheelie'};} if(k.th<-0.9){k.crash={msg:'Went over the bars'};}
  // ---- steering, lean and grip ----
  const maxL=Math.min(B.maxLean,Math.atan(mu*0.8))*(1-0.75*Math.min(1,c.brk));   // under braking the rider stands the bike up
- const lr=c.brk>0.2?1.8:1.0; k.tgtLean+=Math.max(-dt*lr,Math.min(dt*lr,c.steer*maxL-k.tgtLean)); const tgt=k.tgtLean;
+ const lr=5; k.tgtLean+=Math.max(-dt*lr,Math.min(dt*lr,c.steer*maxL-k.tgtLean)); const tgt=k.tgtLean;
  let delta;
  if(k.v<2.5){delta=c.steer*0.55*(1-k.v/3.5); k.phi+=(0-k.phi)*Math.min(1,dt*4); k.dphi=0;}   // walking pace: the rider's feet hold it up
- else{const want=6*(tgt-k.phi)-5*k.dphi, aReq=(g*Math.sin(k.phi)-B.h*want)/Math.max(0.2,Math.cos(k.phi));
+ else{const want=20*(tgt-k.phi)-9*k.dphi, aReq=(g*Math.sin(k.phi)-B.h*want)/Math.max(0.2,Math.cos(k.phi));
   delta=Math.atan(Math.max(-mu*g*1.04,Math.min(mu*g*1.04,aReq))*L/(k.v*k.v));}
  const dmax=k.v<5?0.6:Math.max(0.03,0.6*5/k.v); delta=Math.max(-dmax,Math.min(dmax,delta)); k.delta+=(delta-k.delta)*Math.min(1,dt*30);
  if(k.v>=2.5){const a=k.v*k.v*Math.tan(k.delta)/L; k.dphi+=(g*Math.sin(k.phi)-a*Math.cos(k.phi))/B.h*dt; k.phi+=k.dphi*dt;
@@ -158,11 +158,11 @@ const PLANES={
   Cma:-0.7,Cmq:-16,Cmde:-1.3,Cm0:0.03,Clb:-0.09,Clp:-0.5,Clda:0.17,Clr:0.1,Cnb:0.1,Cnr:-0.15,Cndr:0.08,Cyb:-0.5,I:[17000,36000,22000],prop:3.05,gearR:0.5625,gov:2500,
   gear:[[2.6,-1.75,0],[-0.45,-1.85,-1.6],[-0.45,-1.85,1.6]],tail:false,vr:40,len:10.06,ht:3.86,sweep:'taper',taper:0.55,swp:4,dih:0.08,cock:0.36,Mc:0.7,cdw:0.03},
  rcjet:{name:'RC jet (JetCat P100 micro turbine)',jet:{engine:'p100',n:1,pos:[[-0.35,0,0]],inside:true},m:13,S:0.95,b:2.0,c:0.5,CLa:4.2,CL0:0.05,amax:0.25,CD0:0.03,e:0.8,
-  Cma:-0.6,Cmq:-10,Cmde:-1.0,Cm0:0.01,Clb:-0.06,Clp:-0.4,Clda:0.14,Clr:0.08,Cnb:0.08,Cnr:-0.12,Cndr:0.06,Cyb:-0.4,I:[0.8,2.5,1.9],
+  Cma:-0.7,Cmq:-20,Cmde:-1.0,Cm0:0.01,Clb:-0.06,Clp:-0.7,Clda:0.14,Clr:0.08,Cnb:0.08,Cnr:-0.22,Cndr:0.06,Cyb:-0.4,I:[0.8,2.5,1.9],thr:[0.4,0.45,0.6],
   gear:[[0.55,-0.2,0],[-0.1,-0.21,-0.3],[-0.1,-0.21,0.3]],tail:false,vr:18,len:2.0,ht:0.5,sweep:'taper',taper:0.4,swp:30,dih:0.03,cock:0.25,Mc:0.6,cdw:0.03},
  f104:{name:'Starfighter-type (J79 with reheat)',jet:{engine:'j79',n:1,pos:[[-1.8,0,0]],inside:true},m:9400,S:18.2,b:6.68,c:2.91,CLa:3.4,CL0:0.04,amax:0.27,CD0:0.022,e:0.75,
-  Cma:-0.45,Cmq:-6,Cmde:-0.8,Cm0:0.01,Clb:-0.05,Clp:-0.3,Clda:0.08,Clr:0.05,Cnb:0.12,Cnr:-0.3,Cndr:0.05,Cyb:-0.8,I:[4500,81000,79000],
-  gear:[[4.6,-1.6,0],[-1.0,-1.65,-1.3],[-1.0,-1.65,1.3]],tail:false,vr:85,len:16.7,ht:4.1,sweep:'taper',taper:0.4,swp:27,dih:-0.17,cock:0.27,tTail:true,Mc:0.9,cdw:0.035},
+  Cma:-0.5,Cmq:-22,Cmde:-1.1,Cm0:0.01,Clb:-0.05,Clp:-0.4,Clda:0.08,Clr:0.05,Cnb:0.15,Cnr:-0.5,Cndr:0.05,Cyb:-0.8,I:[12000,81000,79000],
+  gear:[[4.6,-1.6,0],[-0.55,-1.65,-1.3],[-0.55,-1.65,1.3]],tail:false,vr:92,flapCL:0.55,len:16.7,ht:4.1,sweep:'taper',taper:0.4,swp:27,dih:-0.17,wy:0.05,cock:0.27,tTail:true,Mc:0.9,cdw:0.035},
  b737:{name:'Twin-jet airliner (2 × CFM56-7B)',jet:{engine:'cfm56',n:2,pos:[[3.0,-1.9,-4.9],[3.0,-1.9,4.9]]},m:62000,S:124.6,b:35.8,c:3.9,CLa:5.0,CL0:0.25,amax:0.26,CD0:0.022,e:0.8,
   Cma:-1.0,Cmq:-20,Cmde:-1.6,Cm0:0.02,Clb:-0.12,Clp:-0.45,Clda:0.12,Clr:0.1,Cnb:0.15,Cnr:-0.2,Cndr:0.09,Cyb:-0.9,I:[1.3e6,4.2e6,3.0e6],
   gear:[[13.5,-2.4,0],[-1.2,-2.45,-2.9],[-1.2,-2.45,2.9]],tail:false,vr:70,len:39.5,ht:12.5,sweep:'taper',taper:0.28,swp:27,dih:0.1,cock:0.04,cockY:0.5,Mc:0.78,cdw:0.025}};
@@ -185,7 +185,7 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
  if(k.crash){k.v=k.v.map(x=>x*Math.max(0,1-dt*2)); k.w=k.w.map(x=>x*Math.max(0,1-dt*3)); k.p=k.p.map((x,i)=>x+k.v[i]*dt); const gh=T.height(k.p[0],k.p[2]); if(k.p[1]<gh+0.6*u)k.p[1]=gh+0.6*u; E.w+=(0-E.w)*dt; if(k.jet)k.jet.S.lit=false; k.speed=Math.hypot(...k.v); k.vel=k.v; return;}
  // controls move the surfaces at a finite rate. Positive de = trailing edge down (nose-down moment); the stick pulls it up.
  const rate=(x,t,r)=>x+Math.max(-r*dt,Math.min(r*dt,t-x));
- k.de=rate(k.de,-c.pitch*0.42,2.2); k.da=rate(k.da,c.roll*0.3,2.5); k.dr=rate(k.dr,c.yaw*0.4,2.0); k.lever=Math.max(0,Math.min(1,k.lever));
+ const th=P.thr||[1,1,1]; k.de=rate(k.de,-c.pitch*0.42*th[0],2.2); k.da=rate(k.da,c.roll*0.3*th[1],2.5); k.dr=rate(k.dr,c.yaw*0.4*th[2],2.0); k.lever=Math.max(0,Math.min(1,k.lever));
  // air data in standard axes (x fwd, y right, z down)
  const vb=qrot(qconj(k.q),k.v), uu=vb[0], vS=vb[2], wS=-vb[1], V=Math.max(0.1,Math.hypot(uu,vS,wS));
  const alt=k.p[1], A=JETLAB.isaAt(Math.max(0,alt)), rho=A.p/(287.05*A.T), qb=0.5*rho*V*V, M=V/A.a;
@@ -195,7 +195,7 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
  const as=P.amax+(c.flaps?0.02:0), CLa=P.CLa/Math.sqrt(Math.max(0.3,Math.abs(1-Math.min(M,0.95)*Math.min(M,0.95))))*(M>1.05?0.6:1);   // Prandtl–Glauert, then the supersonic drop
  const lin=P.CL0+CLa*a, CLmax=P.CL0+CLa*as, post=1.05*Math.sin(2*a);
  const sb=Math.min(1,Math.max(0,(Math.abs(a)-as)/0.08)); let CL=Math.abs(a)<as?lin:(1-sb)*Math.sign(a)*CLmax+sb*post; k.stall=Math.abs(a)>as;
- CL+=c.flaps?0.35:0;
+ CL+=c.flaps?(P.flapCL||0.35):0;
  const mw=M<P.Mc?0:M<1.1?Math.pow((M-P.Mc)/(1.1-P.Mc),2):1-0.3*Math.min(1,(M-1.1)/0.9);   // wave drag: rises past the critical Mach number, peaks just above Mach 1
  const CD=P.CD0+P.cdw*mw+(c.flaps?0.03:0)+CL*CL/(Math.PI*(P.b*P.b/P.S)*P.e)+(k.stall?0.6*Math.sin(Math.abs(a)):0)+(c.brk>0.5&&P.jet&&!k.onGround?0.04:0);
  const Lf=qb*P.S*CL, D=qb*P.S*CD, Y=qb*P.S*(P.Cyb*b);
@@ -227,12 +227,12 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
   const fwd=qrot(k.q,[1,0,0]), fl=Math.hypot(fwd[0],fwd[2])||1, fx=[fwd[0]/fl,0,fwd[2]/fl], sd=[-fx[2],0,fx[0]];
   const vf=vp[0]*fx[0]+vp[2]*fx[2], vs=vp[0]*sd[0]+vp[2]*sd[2], steerWheel=(P.tail&&i===2)||(!P.tail&&i===0);
   const mu=0.8, brake=(!steerWheel&&c.brk>0.05)?c.brk*0.5:0.02, Ffwd=-Math.sign(vf)*Math.min(Math.abs(vf)*k.m*2,mu*Fn*brake);
-  const steerAng=steerWheel?-c.yaw*0.35*Math.max(0,1-Math.abs(vf)/30):0, Fside=-Math.max(-mu*Fn,Math.min(mu*Fn,(vs+vf*steerAng)*k.m*3/P.gear.length));
+  const steerAng=steerWheel?-c.yaw*0.35*Math.max(0,1-Math.abs(vf)/30):0, slip=Math.atan2(vs+vf*steerAng,Math.max(1.5,Math.abs(vf))), Fside=-Fn*Math.max(-mu,Math.min(mu,9*slip));   // a tyre: side force grows with slip angle and with the load on that wheel
   const Fw=[fx[0]*Ffwd+sd[0]*Fside,Fn,fx[2]*Ffwd+sd[2]*Fside]; F=F.map((x,j)=>x+Fw[j]);
   const m=cross(wp,Fw); Mg=Mg.map((x,j)=>x+m[j]);
   if(Fn>k.m*g*6)k.crash={msg:'Hit the ground too hard'};});
  // a nose, wing tip or belly touching the ground
- const gd=Math.max(...P.gear.map(g=>-g[1])), ty=Math.max(-0.85*gd,-0.45*u+P.b/2*Math.tan(P.dih||0));
+ const gd=Math.max(...P.gear.map(g=>-g[1])), ty=Math.max(-0.85*gd,(P.wy!=null?P.wy:-0.45)*u+P.b/2*Math.tan(P.dih||0));
  for(const bp of [[P.len*0.45,0,0],[0,ty,P.b/2],[0,ty,-P.b/2],[0,-0.8*gd,0]]){const wp=qrot(k.q,bp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]]; if(pt[1]<T.height(pt[0],pt[2])-0.05*u&&Math.hypot(...k.v)>4)k.crash={msg:bp[0]>1?(P.jet?'Nose hit the ground':'Propeller strike'):'Wing or belly hit the ground'};}
  // integrate
  k.v=k.v.map((x,i)=>x+F[i]/k.m*dt); k.p=k.p.map((x,i)=>x+k.v[i]*dt);
@@ -257,7 +257,7 @@ function plane3D(k){
  // canopy or flight-deck window frame
  const xc=xN-L*P.cock, [, cw, ch]=sec(P.cock); T(body,V3(xc,ch*0.8,-cw*0.6),V3(xc-0.2*u,ch*1.25,0),0.015); T(body,V3(xc-0.2*u,ch*1.25,0),V3(xc,ch*0.8,cw*0.6),0.015); T(body,V3(xc-0.2*u,ch*1.25,0),V3(xc-1.2*u,ch*0.95,0),0.015);
  // wing: front and rear spar with ribs; elliptical or tapered and swept planform
- const chordAt=s=>P.sweep==='ellipse'?P.c*1.12*Math.sqrt(Math.max(0.04,1-s*s)):cr*(1-(1-tp)*s), leAt=s=>P.sweep==='ellipse'?0.25*P.c-0.25*chordAt(s):0.3*cr-s*hb*tsw, y0=-0.45*u;
+ const chordAt=s=>P.sweep==='ellipse'?P.c*1.12*Math.sqrt(Math.max(0.04,1-s*s)):cr*(1-(1-tp)*s), leAt=s=>P.sweep==='ellipse'?0.25*P.c-0.25*chordAt(s):0.3*cr-s*hb*tsw, y0=(P.wy!=null?P.wy:-0.45)*u;
  const zr=Math.min(0.4*u,hb*0.2);
  for(const sd of [-1,1]){let pr=null; for(let i=0;i<=10;i++){const s=i/10, ch=chordAt(s), z=sd*(zr+s*(hb-zr)), le=leAt(s), te=le-ch, yy=y0+s*hb*Math.tan(P.dih||0);
    const a=V3(le,yy,z), b=V3(te,yy,z), sp=V3(le-0.27*ch,yy+0.03*ch,z); T(body,a,b,0.01); T(body,sp,V3(le-0.27*ch,yy-0.03*ch,z),0.01);
