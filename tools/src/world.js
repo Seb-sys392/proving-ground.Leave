@@ -74,7 +74,7 @@ function buildWorld(){const sc=R.scene, step=2, N=Math.floor((T.N-1)/step)+1;
  // ground: every 4 m, coloured by surface
  const pos=new Float32Array(N*N*3), col=new Float32Array(N*N*3), idx=[];
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const gi=i*step,gj=j*step,x=T.S0+gi*T.D,z=T.S0+gj*T.D,k=(j*N+i)*3; pos[k]=x;pos[k+1]=T.H[gj*T.N+gi]-0.05;pos[k+2]=z;
-  let s=T.SF[gj*T.N+gi]; if(s===1||s===4)s=0; const c=T.SURF[s].col, v=0.92+0.16*((Math.sin(x*0.37)*Math.cos(z*0.29)+1)/2); col[k]=c[0]*v;col[k+1]=c[1]*v;col[k+2]=c[2]*v;}
+  let s=T.SF[gj*T.N+gi]; const rw=Math.abs(x-930)<15.5&&z>-902&&z<302; if(!rw&&(s===1||s===4))s=0; const ax=Math.abs(x-930); const c=rw&&(ax>13&&ax<14.6||ax<2.1&&((z+900)%40)<20||(z<-880||z>282)&&ax<12&&(Math.floor(ax/4)%2===0))?[0.85,0.85,0.82]:T.SURF[s].col, v=0.92+0.16*((Math.sin(x*0.37)*Math.cos(z*0.29)+1)/2); col[k]=c[0]*v;col[k+1]=c[1]*v;col[k+2]=c[2]*v;}
  for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const a=j*N+i,b=a+1,c=a+N,d=c+1;idx.push(a,c,b,b,c,d);}
  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3)); g.setIndex(idx); g.computeVertexNormals();
  const ground=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true})); ground.receiveShadow=true; sc.add(ground);
@@ -249,7 +249,7 @@ function rideHud(){const k=ride, e=k.E.e, rpm=k.E.w*30/Math.PI;
   $('lamps').innerHTML=`<span class="lamp">Lean ${Math.round(Math.abs(k.phi)*57.3)}°</span><span class="lamp ${k.th>0.05||k.th<-0.03?'on':''}">${k.th<-0.03?'Stoppie':'Wheelie'} ${Math.round(Math.abs(k.th)*57.3)}°</span>`;
   $('surf').textContent=`Steering ${k.delta>=0?'right':'left'} ${(Math.abs(k.delta)*57.3).toFixed(1)}° ${Math.sign(k.delta)!==Math.sign(k.tgtLean-k.phi)&&Math.abs(k.tgtLean-k.phi)>0.05?'(countersteer)':''} · grip used ${Math.round(Math.min(1.5,k.muUse)*100)}%`;}
  else { const kn=k.V/0.5144; $('spd').textContent=Math.round(kn); $('gear').textContent=Math.round(k.lever*100); 
-  $('lamps').innerHTML=`<span class="lamp ${k.stall?'on':''}">${k.stall?'STALL':'AoA '+(k.alpha*57.3).toFixed(0)+'°'}</span><span class="lamp">${k.ctl.flaps?'Flaps':'Clean'}</span><span class="lamp">${k.onGround?'On ground':'Airborne'}</span>`;
+  $('lamps').innerHTML=`<span class="lamp ${k.stall&&k.V>15?'on':''}">${k.stall&&k.V>15?'STALL':'AoA '+(k.alpha*57.3).toFixed(0)+'°'}</span><span class="lamp">${k.ctl.flaps?'Flaps':'Clean'}</span><span class="lamp">${k.onGround?'On ground':'Airborne'}</span>`;
   const vs=k.v[1]; $('surf').textContent=`Altitude ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m AGL · climb ${vs>=0?'+':''}${vs.toFixed(1)} m/s · ${Math.round(k.power/1000)} kW · thrust ${(k.thrust/1000).toFixed(1)} kN`;}
  $('msg').innerHTML=k.crash?`${k.crash.msg}<small>Press R (or B on a gamepad) to recover</small>`:'';}
 function drawRide(){const [x,W,H]=prep(gripC); const s=W/260; x.scale(s,s); const k=ride; x.textAlign='center'; x.fillStyle='#fff'; x.font='600 12px Inter,sans-serif';
@@ -270,7 +270,7 @@ function drawRide(){const [x,W,H]=prep(gripC); const s=W/260; x.scale(s,s); cons
   x.strokeStyle='#fff'; x.lineWidth=2; x.beginPath(); x.arc(cx,cy,r,0,TAU); x.stroke();
   const am=k.P.amax; x.fillStyle='rgba(0,0,0,.45)'; x.fillRect(236,20,14,160); const af=Math.max(0,Math.min(1,(k.alpha+0.05)/(am+0.1))); x.fillStyle=k.stall?'#e8251a':af>0.8?'#e8a317':'#2fb35a'; x.fillRect(236,180-160*af,14,160*af);
   x.fillStyle='#fff'; x.fillText('AoA',243,196); x.fillStyle='rgba(0,0,0,.45)'; x.fillRect(10,20,14,160); x.fillStyle='#fff'; x.fillRect(10,180-160*k.lever,14,160*k.lever); x.fillText('Thr',17,196);
-  x.fillText(`${Math.round(k.V/0.5144)} kn · ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m`,130,200); if(k.stall){x.fillStyle='#e8251a'; x.font='700 16px Inter'; x.fillText('STALL',130,226);}}}
+  x.fillText(`${Math.round(k.V/0.5144)} kn · ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m`,130,200); if(k.stall&&k.V>15){x.fillStyle='#e8251a'; x.font='700 16px Inter'; x.fillText('STALL',130,226);}}}
 function hudText(){if(ride)return rideHud();const sp=Math.abs(veh.speed)*3.6, e=veh.E.e, rpm=veh.E.w*30/Math.PI;
  $('spd').textContent=Math.round(sp); $('gear').textContent=veh.gear===-1?'R':veh.gear===0?'N':veh.gear;
  $('rpmI').style.width=Math.min(100,rpm/(e.redline*1.05)*100)+'%'; $('rpmRed').style.width=(100-e.redline/(e.redline*1.05)*100+4)+'%'; $('rpmT').textContent=Math.round(rpm/10)*10+' rpm';

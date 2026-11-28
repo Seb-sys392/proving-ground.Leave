@@ -149,10 +149,10 @@ function bike3D(k){
 // Lift: linear to the stall, then a flat-plate fall-off; induced drag k·CL²; damping in pitch, roll and yaw.
 // Propeller: constant-speed; thrust is the smaller of momentum-theory static thrust and η·P/V.
 const PLANES={
- spitfire:{name:'Supermarine Spitfire Mk I (Merlin III)',engine:'merlin',m:2700,S:22.48,b:11.23,c:2.13,CLa:4.6,CL0:0.12,amax:0.27,CD0:0.022,e:0.85,
+ spitfire:{name:'Spitfire Mk I (Merlin III)',engine:'merlin',m:2700,S:22.48,b:11.23,c:2.13,CLa:4.6,CL0:0.12,amax:0.27,CD0:0.022,e:0.85,
   Cma:-0.55,Cmq:-14,Cmde:-1.25,Cm0:0.02,Clb:-0.07,Clp:-0.45,Clda:0.16,Clr:0.1,Cnb:0.085,Cnr:-0.13,Cndr:0.075,Cyb:-0.45,I:[11500,26500,15500],prop:3.28,gearR:0.477,gov:2850,
   gear:[[0.45,-1.95,-0.83],[0.45,-1.95,0.83],[-5.9,-0.95,0]],tail:true,vr:38,len:9.12,ht:3.86,sweep:'ellipse'},
- trojan:{name:'T-28-type trainer (Cyclone 9 radial)',engine:'cyclone',m:3600,S:25.9,b:12.22,c:2.2,CLa:4.8,CL0:0.2,amax:0.28,CD0:0.03,e:0.8,
+ trojan:{name:'Radial trainer (Cyclone 9)',engine:'cyclone',m:3600,S:25.9,b:12.22,c:2.2,CLa:4.8,CL0:0.2,amax:0.28,CD0:0.03,e:0.8,
   Cma:-0.7,Cmq:-16,Cmde:-1.3,Cm0:0.03,Clb:-0.09,Clp:-0.5,Clda:0.17,Clr:0.1,Cnb:0.1,Cnr:-0.15,Cndr:0.08,Cyb:-0.5,I:[17000,36000,22000],prop:3.05,gearR:0.5625,gov:2500,
   gear:[[2.6,-1.75,0],[-0.45,-1.85,-1.6],[-0.45,-1.85,1.6]],tail:false,vr:40,len:10.06,ht:3.86,sweep:'taper'}};
 
