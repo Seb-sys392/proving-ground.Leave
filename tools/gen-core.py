@@ -22,7 +22,7 @@ for f in CORE: out.append(f"// ================ {f} ================\n"+strip(op
 out.append(ctl('startWorld','world.js')); out.append(ctl('startLab','lab.js'))
 out.append(""" return {CARS,BODY,TYRE,ENGINES,ENGINE_GEO,DRIVE,SURF,createTerrain,createVehicle,vehicleStep,placeVehicle,qrot,geoAt,geoPt,buildGeo,
   makeEngine3D,engineSoundCfg,makeFrame,makeCar3D,makeEnvironment,pistonCycle,shockSynth,engSynth,startWorld,startLab,
-  LAB,TURBOS,TYRES,MUFFLERS,newBuild,buildEngineDef,ecuDefaults,buildPoint,dynoSweep,registerBuild,buildSoundCfg,previewEngine,ECU_LOAD,ENGINE_SND,ENG_MAPS,BIKES,PLANES,createBike,bikeStep,createPlane,planeStep,registerLabEngine,JETLAB,createJetSynth};
+  LAB,TURBOS,TYRES,MUFFLERS,newBuild,buildEngineDef,ecuDefaults,buildPoint,dynoSweep,registerBuild,buildSoundCfg,previewEngine,ECU_LOAD,ENGINE_SND,ENG_MAPS,BIKES,PLANES,createBike,bikeStep,createPlane,planeStep,registerLabEngine,JETLAB,createJetSynth,bike3D,plane3D};
 }
 """)
 open(os.path.join(here,'..','lib','sim','core.js'),'w').write(''.join(out))

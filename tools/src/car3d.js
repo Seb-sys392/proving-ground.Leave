@@ -221,14 +221,15 @@ function makeCar3D(car,veh,opts){
   const r=Math.max(0.022,sh.pd/2+0.006)*(big?1:1.35), bodyL=sh.S+0.07;
   const sBody=cyl(r,M(0x9aa3ab,{metalness:0.7,roughness:0.35})), sShaft=cyl(Math.max(0.008,sh.rd/2*1.3),M(0xe8ecef,{metalness:0.9,roughness:0.15}));
   const res=(sh.type!=='twin'&&sh.type!=='mono')?cyl(r*0.7,M(0xd9a21b,{metalness:0.6,roughness:0.35})):null;
-  const helix=new THREE.Curve(); helix.getPoint=function(t){const a=t*TAU*7;return V3(Math.cos(a)*r*1.9,t,Math.sin(a)*r*1.9);};
+  const helix=new THREE.Curve(); helix.getPoint=function(t){const a=t*TAU*7;return V3(Math.cos(a)*r*1.9,t-0.5,Math.sin(a)*r*1.9);};   // centred, so orient() puts it between its two seats
   const spring=new THREE.Mesh(new THREE.TubeGeometry(helix,160,Math.max(0.006,r*0.18),6,false),M(style==='truck'?0x2a2f35:0xc23b22,{metalness:0.4,roughness:0.5})); root.add(spring);
   const tubes=sh.tubes.map(t=>{const col=t.d==='c'?0x2f7fd8:t.d==='r'?0xe8251a:0xd9a21b;return cyl(r*0.28,M(col,{emissive:col,emissiveIntensity:0,metalness:0.5,roughness:0.4}));});
   const spn=big?0.26:0.17, lk=M(0x2b3035,{metalness:0.5,roughness:0.5}); let links=[];
   if(g.type==='dw'||g.type==='ml'||g.type==='push')links=[['LI',-spn,'LO',0],['LI',spn,'LO',0],['UI',-spn*0.8,'UO',0],['UI',spn*0.8,'UO',0],['LO',0,'UO',0,0.03]];
   else if(g.type==='mp')links=[['LI',-spn,'LO',0],['LI',spn,'LO',0]];
+  const pushR=g.type==='push'?[cyl(0.012,M(0xd8dde2,{metalness:0.9,roughness:0.2})),cyl(0.016,lk),cyl(0.016,lk),cyl(0.016,lk)]:null;
   const lm=links.map(l=>cyl(l[4]||(big?0.03:0.018),lk)), arm=(g.type==='st'||g.type==='tb')?cyl(big?0.04:0.03,lk):null, ll=g.solid?[cyl(0.03,lk),cyl(0.025,lk)]:null;
-  return {c,sh,g,wheel,spin,sBody,sShaft,res,spring,tubes,links,lm,arm,ll,r,bodyL,spinA:0};});
+  return {c,sh,g,wheel,spin,sBody,sShaft,res,spring,tubes,links,lm,arm,ll,pushR,r,bodyL,spinA:0};});
  const gm=M(0x3a4048,{metalness:0.6,roughness:0.4});
  const beams=[0,1].map(a=>veh.geo[a].solid?{beam:cyl(car.rt*0.16,gm),pan:cyl(0.022,gm),pumpkin:(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(car.rt*0.42,16,12),gm);root.add(m);return m;})()}:null);
  const qS=new THREE.Quaternion(), qC=new THREE.Quaternion(), XA=V3(1,0,0), YA=V3(0,1,0), grey=new THREE.Color(0x9aa3ab), cc=new THREE.Color(0x2f7fd8), rc=new THREE.Color(0xe8251a), tmp=new THREE.Color(), P2=(y,z)=>({y,z});
@@ -244,12 +245,12 @@ function makeCar3D(car,veh,opts){
     orient(k.ll[1],V3(c.x,car.rt-car.h+c.s+0.13,c.sg*0.22),lw(k,P2(0.3,car.rt+0.22),dirL*0.6*(big?1.4:1)));}
    else{H=lw(k,P('W')); qC.setFromAxisAngle(XA,c.sg*q.cam); k.wheel.quaternion.copy(qS).multiply(qC); SU=lw(k,P('SU')); SL=lw(k,P('SL'));
     k.links.forEach((l,j)=>{const a=P(l[0]),b=P(l[2]); if(a&&b)orient(k.lm[j],lw(k,a,l[1]),lw(k,b,l[3]));});
-    if(k.arm)orient(k.arm,H,lw(k,P2(Math.max(0.15,g.t2-0.4),car.rt-0.02),c.a===1?0.55:-0.55));}
+    if(k.arm)orient(k.arm,H,lw(k,P2(Math.max(0.15,g.t2-0.4),car.rt-0.02),c.a===1?0.55:-0.55));
+    if(k.pushR){const PL=P('PL'),A=P('A'),B=P('B'),RP=P('RP'); if(PL&&A&&B&&RP){orient(k.pushR[0],lw(k,PL),lw(k,A)); orient(k.pushR[1],lw(k,RP),lw(k,A)); orient(k.pushR[2],lw(k,RP),lw(k,B)); orient(k.pushR[3],lw(k,A),lw(k,B));}}}
    k.wheel.position.copy(H); k.spinA-=dt*c.w; k.spin.rotation.z=k.spinA;
-   if(!(style==='truck'&&c.a===1)){const fc=Math.max(0,Math.min(1,fx(c.x))), cap=Math.min(beltLine(fc),topLine(fc))-(style==='truck'?0.26:0.16); if(SU.y>cap){const dd=SU.clone().sub(SL); if(dd.y>1e-3)SU=SU.clone().addScaledVector(dd,-(SU.y-cap)/dd.y);}}   // the visible top stays under the bonnet
    const strut=g.type==='mp', U=strut?SL:SU, Lw=strut?SU:SL, d=U.clone().sub(Lw), len=d.length(), u=d.clone().divideScalar(len);
    orient(k.sBody,U.clone().addScaledVector(u,-k.bodyL),U); orient(k.sShaft,Lw,U.clone().addScaledVector(u,-0.02));
-   if(strut)orient(k.spring,SU.clone().addScaledVector(u,-0.04-len*0.45),SU.clone().addScaledVector(u,-0.04)); else orient(k.spring,Lw.clone().addScaledVector(u,0.05),U.clone().addScaledVector(u,-0.05));
+   if(strut)orient(k.spring,SU.clone().addScaledVector(u,0.04),SU.clone().addScaledVector(u,0.04+len*0.45));   // strut: the spring hangs below the top mount, round the strut body else orient(k.spring,Lw.clone().addScaledVector(u,0.05),U.clone().addScaledVector(u,-0.05));
    const side=V3(0,0,1).cross(u).normalize(); if(side.lengthSq()<1e-6)side.set(1,0,0); const side2=u.clone().cross(side).normalize();
    if(k.res){const off=side2.clone().multiplyScalar(-k.r*2.6), a0=U.clone().addScaledVector(u,-0.02).add(off); orient(k.res,a0.clone().addScaledVector(u,-(0.5*sh.S+0.08)),a0);}
    sh.tubes.forEach((t,j)=>{const m=k.tubes[j], off=side.clone().multiplyScalar(k.r*(1.45+0.42*j)).addScaledVector(side2,k.r*0.36*((j%2)?1:-1));
