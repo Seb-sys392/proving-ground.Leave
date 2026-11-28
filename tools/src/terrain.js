@@ -20,6 +20,7 @@ function createTerrain(){
    for(let o=-w/2-2;o<=w/2+2;o+=1){const px=x+nx*o,pz=z+nz*o, i=Math.round((px-S0)/D), j=Math.round((pz-S0)/D); if(i<0||j<0||i>=N||j>=N)continue;
     if(Math.abs(o)<=w/2)SF[j*N+i]=surf; else if(kerb&&SF[j*N+i]!==surf)SF[j*N+i]=4;}}}};
  paint(circ,12,1,true,false); paint(grav,9,2,false,false);
+ const RWY=[];for(let z=-900;z<=300;z+=4)RWY.push([930,z]); paint(RWY,30,1,false,false);   // desert airstrip for the planes
  // circuit resampled every 0.5 m by arc length: smooth edges, curvature, kerb placement (corners only, both sides, with ramped ends)
  const trk=(()=>{const ds=0.5, X=[],Zc=[]; const n=circ.length; let carry=0;
   for(let k=0;k<n;k++){const a=circ[k],b=circ[(k+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1]); let s0=carry; while(s0<L){X.push(a[0]+(b[0]-a[0])*s0/L);Zc.push(a[1]+(b[1]-a[1])*s0/L);s0+=ds;} carry=s0-L;}
@@ -59,7 +60,7 @@ function createTerrain(){
  function base(x,z){const fx=(x-S0)/D, fz=(z-S0)/D, i=Math.max(0,Math.min(N-2,Math.floor(fx))), j=Math.max(0,Math.min(N-2,Math.floor(fz))), u=fx-i, v=fz-j;
   return (H[j*N+i]*(1-u)+H[j*N+i+1]*u)*(1-v)+(H[(j+1)*N+i]*(1-u)+H[(j+1)*N+i+1]*u)*v;}
  const kerbAt=(x,z)=>{const i=Math.round((x-S0)/D), j=Math.round((z-S0)/D); if(i<0||j<0||i>=N||j>=N||SF[j*N+i]!==4)return null; return trkLocal(x,z);};
- const height=(x,z)=>{let h=base(x,z)+(x>540?detail(x,z):0); const q=kerbAt(x,z); if(q){const r=trk.kerb[q.k]; if(r>0)h+=r*kerbH(q.o);} return h;};
+ const height=(x,z)=>{let h=base(x,z)+(x>540&&!(Math.abs(x-930)<28&&z>-925&&z<325)?detail(x,z):0); const q=kerbAt(x,z); if(q){const r=trk.kerb[q.k]; if(r>0)h+=r*kerbH(q.o);} return h;};
  const normal=(x,z)=>{const e=0.25, hx=height(x+e,z)-height(x-e,z), hz=height(x,z+e)-height(x,z-e); const n=[-hx/(2*e),1,-hz/(2*e)], l=Math.hypot(...n); return [n[0]/l,n[1]/l,n[2]/l];};
  const surface0=(x,z)=>{const i=Math.round((x-S0)/D), j=Math.round((z-S0)/D); if(i<0||j<0||i>=N||j>=N)return 0; return SF[j*N+i];};
  const surface=(x,z)=>{const i=Math.round((x-S0)/D), j=Math.round((z-S0)/D); if(i<0||j<0||i>=N||j>=N)return 0; const sf=SF[j*N+i]; if(sf!==4)return sf;
@@ -72,7 +73,7 @@ function createTerrain(){
  const treeGrid=new Map(); for(const q of trees){const k=Math.floor(q[0]/10)+','+Math.floor(q[1]/10); if(!treeGrid.has(k))treeGrid.set(k,[]); treeGrid.get(k).push(q);}
  const treesNear=(x,z)=>{const kx=Math.floor(x/10),kz=Math.floor(z/10),o=[];for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=treeGrid.get((kx+a)+','+(kz+b));if(L)o.push(...L);}return o;};
  const onPath=(P,k)=>{const a=P[k],b=P[k+1];return [a[0],a[1],Math.atan2(-(b[1]-a[1]),b[0]-a[0])];};   // yaw turns body x toward (cos, -sin)
- const SPAWN={circuit:(()=>{const k=trk.kStart-Math.round(16/trk.ds), o=-2.8, x=trk.X[k]+trk.nx[k]*o, z=trk.Z[k]+trk.nz[k]*o, b=k+4; return [x,z,Math.atan2(-(trk.Z[b]-trk.Z[k]),trk.X[b]-trk.X[k])];})(),skidpad:[-120,60-55,0],gravel:onPath(grav,3),whoops:[575,-450,-Math.PI/2],jumps:[575,10,-Math.PI/2],wash:[690,-450,-Math.PI/2],rocks:[770,-320,-Math.PI/2*0.8]};
+ const SPAWN={circuit:(()=>{const k=trk.kStart-Math.round(16/trk.ds), o=-2.8, x=trk.X[k]+trk.nx[k]*o, z=trk.Z[k]+trk.nz[k]*o, b=k+4; return [x,z,Math.atan2(-(trk.Z[b]-trk.Z[k]),trk.X[b]-trk.X[k])];})(),skidpad:[-120,60-55,0],gravel:onPath(grav,3),whoops:[575,-450,-Math.PI/2],jumps:[575,10,-Math.PI/2],wash:[690,-450,-Math.PI/2],rocks:[770,-320,-Math.PI/2*0.8],runway:[930,-880,-Math.PI/2]};
  return {trees,treesNear,height,normal,surface,SURF,N,S0,D,H,SF,circ,grav,Z,rk,SPAWN,base,trk,KP,kerbH};
 }
 if(typeof module!=='undefined')module.exports={createTerrain,SURF};

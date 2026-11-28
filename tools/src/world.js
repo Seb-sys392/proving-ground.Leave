@@ -3,7 +3,9 @@ const $=id=>document.getElementById(id), TAU=Math.PI*2, DT=1/6000;
 const S={car:'gt3',spawn:'circuit',cam:'chase',vol:70,abs:true,tc:true,auto:true,see:false,mouse:false,side:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem('provingground')||'{}'));}catch(e){}
 if(opts.car)S.car=opts.car; const LIST=['gt3','vy','tt'].concat(opts.car&&!['gt3','vy','tt'].includes(opts.car)?[opts.car]:[]); if(!LIST.includes(S.car)||!DRIVE[S.car])S.car='gt3';
-const MODE=opts.mode||'free', LOCK=MODE==='race'; if(MODE!=='free')S.spawn='circuit';
+const MODE=opts.mode||'free', LOCK=MODE==='race';
+const KIND=opts.kind||'car', RLIST=KIND==='bike'?Object.keys(BIKES):KIND==='plane'?Object.keys(PLANES):null; let RKEY=RLIST?(RLIST.includes(opts.ride)?opts.ride:RLIST[0]):null, ride=null, ride3=null;
+if(KIND==='plane'&&!['runway','air'].includes(S.spawn))S.spawn='runway'; if(MODE!=='free')S.spawn='circuit';
 if(innerWidth<=760)S.side=false;   // small screens: the garage opens over the view only when asked
 const save=()=>{try{localStorage.setItem('provingground',JSON.stringify({...S,car:['gt3','vy','tt'].includes(S.car)?S.car:'gt3'}));}catch(e){} hooks.onSettings&&hooks.onSettings({...S});};
 const NOTES={gt3:'Rear-engined, 375 kW flat-six to 9000 rpm, 7-speed, limited-slip differential, double wishbones in front and multi-link at the rear.',
@@ -110,16 +112,25 @@ if(R){buildWorld(); linearize(R.scene); R.scene.background.convertSRGBToLinear()
 // ---------- vehicle ----------
 let veh=null, car3=null;
 function gridSpawn(g){const t=T.trk, k=t.kStart-Math.round((g+1)*16/t.ds), o=(g%2?2.8:-2.8), x=t.X[k]+t.nx[k]*o, z=t.Z[k]+t.nz[k]*o, b=k+4; return [x,z,Math.atan2(-(t.Z[b]-t.Z[k]),t.X[b]-t.X[k])];}
-function spawn(where){const sp=MODE!=='free'?gridSpawn(opts.grid||0):T.SPAWN[where||S.spawn]; if(car3&&R)R.scene.remove(car3.root);
+function rideProxy(k){return {ride:k,kind:KIND,car:k.car,ctl:k.ctl,E:k.E,dt0:{engine:k.E.key},shocks:[],C:[],axles:[],events:[],
+ get p(){return k.p}, get q(){return k.q}, get v(){return k.vel||[0,0,0]}, get t(){return k.t}, get speed(){return KIND==='bike'?k.v:k.speed}, get gear(){return k.gear}, get delta(){return k.delta||0}, get crash(){return k.crash}};}
+function spawnRide(where){if(car3&&R)R.scene.remove(car3.root);
+ if(KIND==='plane'){const air=(where||S.spawn)==='air', sp=air?[-120,0,60,0.6]:T.SPAWN.runway; ride=createPlane(RKEY,T,[sp[0],0,sp[1]],sp[2],air); if(R){ride3=plane3D(ride);}}
+ else{const sp=T.SPAWN[where||S.spawn]||T.SPAWN.circuit; ride=createBike(RKEY,T,[sp[0],0,sp[1]],sp[2]); ride.aw=S.tc!==false; if(R){ride3=bike3D(ride);}}
+ veh=rideProxy(ride); if(R){car3={root:ride3.root,update:(v,dt)=>ride3.update(ride,dt)}; linearize(car3.root); R.scene.add(car3.root);}
+ $('carName').textContent=ride.car.name.replace(/\s*\(.*\)/,''); $('carNote').textContent=(KIND==='plane'?PLANE_NOTE:BIKE_NOTE); camSnap=true; sendCfg(); hooks.onSpawn&&hooks.onSpawn(RKEY);}
+const BIKE_NOTE='A/D lean, W throttle, S brakes, Space rear brake, E/Q shift. Watch the steering angle: to lean into a turn the bike first steers the other way (countersteer).';
+const PLANE_NOTE='Shift / Ctrl throttle, W/S or arrows pitch (S pulls up), A/D roll, Q/E rudder, F flaps, B brakes. Rotate at about 40 m/s (78 kn).';
+function spawn(where){if(KIND!=='car')return spawnRide(where); const sp=MODE!=='free'?gridSpawn(opts.grid||0):T.SPAWN[where||S.spawn]; if(car3&&R)R.scene.remove(car3.root);
  veh=createVehicle(S.car,T,[sp[0],0,sp[1]],sp[2],{abs:S.abs,tc:S.tc}); veh.auto=S.auto; placeVehicle(veh,[sp[0],0,sp[1]],sp[2]);
  if(R){car3=makeCar3D(CARS[S.car],veh,{see:S.see}); linearize(car3.root); R.scene.add(car3.root);}
  $('carName').textContent=CARS[S.car].name.replace(/\s*\(.*\)/,''); $('carNote').textContent=NOTES[S.car]||opts.note||''; camSnap=true; sendCfg(); resetLog(); lapReset(); hooks.onSpawn&&hooks.onSpawn(S.car);}
-function recover(){if(!veh)return; const e=qrot(veh.q,[1,0,0]); placeVehicle(veh,[veh.p[0],0,veh.p[2]],Math.atan2(-e[2],e[0])); camSnap=true;}
+function recover(){if(!veh)return; if(ride){if(KIND==='bike'){Object.assign(ride,{crash:null,phi:0,dphi:0,th:0,dth:0,v:0,delta:0,air:false}); ride.y=T.height(ride.x,ride.z);} else {const p=ride.p.slice(); spawnRide('air'); ride.p=[p[0],Math.max(p[1],T.height(p[0],p[2])+400),p[2]];} camSnap=true; return;} const e=qrot(veh.q,[1,0,0]); placeVehicle(veh,[veh.p[0],0,veh.p[2]],Math.atan2(-e[2],e[0])); camSnap=true;}
 // ---------- controls ----------
 const keys=new Set(); let thr=0,brk=0,steer=0,hand=0, mouseX=0.5, padPrev={};
 addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return; keys.add(e.code);
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
- if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyV'&&!LOCK){const L=LIST;S.car=L[(L.indexOf(S.car)+1)%L.length];$('car').value=S.car;save();spawn();}});
+ if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyV'&&RLIST){RKEY=RLIST[(RLIST.indexOf(RKEY)+1)%RLIST.length];$('car').value=RKEY;spawn();return;} if(e.code==='KeyF'&&ride&&KIND==='plane')ride.ctl.flaps=!ride.ctl.flaps; if(e.code==='KeyV'&&!LOCK){const L=LIST;S.car=L[(L.indexOf(S.car)+1)%L.length];$('car').value=S.car;save();spawn();}});
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
 $('gl').addEventListener('pointermove',e=>{const r=$('gl').getBoundingClientRect();mouseX=(e.clientX-r.left)/r.width;});
 const touch={L:0,R:0,B:0,G:0}; for(const [id,k] of [['tL','L'],['tR','R'],['tB','B'],['tG','G']]){const b=$(id);b.addEventListener('pointerdown',e=>{touch[k]=1;try{b.setPointerCapture(e.pointerId)}catch(_){}});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>touch[k]=0);b.addEventListener('contextmenu',e=>e.preventDefault());}
@@ -134,7 +145,18 @@ function inputs(dt){
  // keyboard: pedals ramp in, steering moves at a steady rate and self-centres faster
  thr+=Math.max(-dt*8,Math.min(dt*(analog?20:5),tT-thr)); brk+=Math.max(-dt*10,Math.min(dt*(analog?20:7),bT-brk));
  if(analog)steer=sT; else steer+=Math.max(-dt*(sT===0||Math.sign(sT)!==Math.sign(steer)?4:1.8),Math.min(dt*(sT===0||Math.sign(sT)!==Math.sign(steer)?4:1.8),sT-steer));
+ if(ride){rideInputs(dt,tT,bT,sT,h,analog,gp); return;}
  hand=h; const k=veh.ctl; k.thr=veh.gear===-1?brk:thr; k.brk=veh.gear===-1?thr:brk; k.steer=steer; k.hand=hand; if(frozen){k.thr=0;k.brk=1;k.hand=1;}}
+function rideInputs(dt,tT,bT,sT,h,analog,gp){const k=ride.ctl;
+ if(KIND==='bike'){thr+=Math.max(-dt*8,Math.min(dt*(analog?20:5),tT-thr)); brk+=Math.max(-dt*10,Math.min(dt*(analog?20:6),bT-brk));
+  steer=analog?sT:steer+Math.max(-dt*2.5,Math.min(dt*2.5,sT-steer)); k.thr=thr; k.brk=brk; k.steer=steer; k.hand=h; return;}
+ // plane: pitch on W/S or arrows (S and down pull the nose up), roll A/D, rudder Q/E, throttle Shift/Ctrl, brakes B/Space
+ let pitch=((keys.has('KeyS')||keys.has('ArrowDown'))?1:0)-((keys.has('KeyW')||keys.has('ArrowUp'))?1:0), roll=((keys.has('KeyD')||keys.has('ArrowRight')||touch.R)?1:0)-((keys.has('KeyA')||keys.has('ArrowLeft')||touch.L)?1:0);
+ let yaw=(keys.has('KeyE')?1:0)-(keys.has('KeyQ')?1:0), lev=(keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.G?1:0)-(keys.has('ControlLeft')||keys.has('ControlRight')||touch.B?1:0);
+ if(gp){const ax=i=>{const v=gp.axes[i]||0;return Math.abs(v)<0.08?0:v;}, bt=i=>gp.buttons[i]?(gp.buttons[i].value||(gp.buttons[i].pressed?1:0)):0;
+  if(ax(0)||ax(1)){roll=ax(0); pitch=ax(1);} if(bt(5)>0.5)yaw=1; if(bt(4)>0.5)yaw=-1; lev+=bt(7)-bt(6);}
+ const sm=(cur,t,r)=>cur+Math.max(-r*dt,Math.min(r*dt,t-cur));
+ k.pitch=sm(k.pitch,pitch,3); k.roll=sm(k.roll,roll,4); k.yaw=sm(k.yaw,yaw,3); ride.lever=Math.max(0,Math.min(1,ride.lever+lev*0.5*dt)); k.brk=(keys.has('KeyB')||keys.has('Space'))?1:0;}
 // ---------- cameras ----------
 const CAMS=[['chase','Chase'],['cockpit','Cockpit'],['wheel','Wheel'],['orbit','Orbit']]; let camSnap=true, orbit={th:0.6,ph:0.35,d:9};
 function cycleCam(){const i=CAMS.findIndex(c=>c[0]===S.cam);S.cam=CAMS[(i+1)%CAMS.length][0];syncCam();save();camSnap=true;sendCfg();}
@@ -151,19 +173,22 @@ function camera(dt){const c=R.cam, car=veh.car, p=new THREE.Vector3(...veh.p), e
  let pos,look,k=1-Math.exp(-dt*5);
  if(S.cam==='chase'){const sp=Math.hypot(veh.v[0],veh.v[2]), dir=sp>3?[veh.v[0]/sp,0,veh.v[2]/sp]:[ex[0],0,ex[2]], dl=Math.hypot(dir[0],dir[2])||1, dist=car.len*1.35+2;
   pos=p.clone().add(new THREE.Vector3(-dir[0]/dl*dist,car.ht*0.9+1.2,-dir[2]/dl*dist)); look=p.clone().add(new THREE.Vector3(dir[0]/dl*4,0.6,dir[2]/dl*4)); k=1-Math.exp(-dt*4);}
+ else if(S.cam==='cockpit'&&ride){pos=toW(KIND==='plane'?[ride.P.len*0.36-ride.P.len*0.38-0.35,0.78,0]:[0.05,0.82,0]); look=toW(KIND==='plane'?[40,0.5,0]:[20,0.3,0]); k=1;}
+ else if(S.cam==='wheel'&&ride){pos=toW(KIND==='plane'?[2,1.2,-ride.P.b*0.65]:[0.3,0.1,-2.6]); look=toW([KIND==='plane'?-1:0,0,0]); k=1;}
  else if(S.cam==='cockpit'){pos=toW([-0.15*car.wb+(car.style==='911'?-0.1:0),(car.ht||1.3)-car.h-0.32,0.36]); look=toW([20,(car.ht||1.3)-car.h-0.9,0.36]); k=1;}
  else if(S.cam==='wheel'){pos=toW([veh.C[0].x+1.6,car.rt-car.h+0.3,-car.tf/2-1.4]); look=toW([veh.C[0].x,car.rt-car.h+0.35,-car.tf/2+0.1]); k=1;}
  else {pos=p.clone().add(new THREE.Vector3(Math.cos(orbit.ph)*Math.cos(orbit.th)*orbit.d,Math.sin(orbit.ph)*orbit.d+0.5,Math.cos(orbit.ph)*Math.sin(orbit.th)*orbit.d)); look=p.clone(); k=1;}
  const gy=T.height(pos.x,pos.z)+0.4; if(pos.y<gy)pos.y=gy;
  if(camSnap){camPos.copy(pos);camLook.copy(look);camSnap=false;} else {camPos.lerp(pos,k);camLook.lerp(look,k);}
  c.position.copy(camPos); c.up.set(0,1,0); if(S.cam==='cockpit'){c.up.set(ey[0],ey[1],ey[2]);} c.lookAt(camLook);
- c.fov=S.cam==='cockpit'?70:58; c.updateProjectionMatrix();
+ c.fov=S.cam==='cockpit'?70:58; if(KIND==='plane'&&c.far<20000){c.far=20000; if(R.scene.fog){R.scene.fog.near=800; R.scene.fog.far=9000;}} c.updateProjectionMatrix();
  R.sun.position.set(p.x+80,p.y+140,p.z+40); R.sun.target.position.copy(p);}
 // ---------- side panel ----------
 const toggle=(id,key,on,off,cb)=>{const b=$(id);const sync=()=>{b.setAttribute('aria-pressed',String(!!S[key]));b.textContent=S[key]?on:off;};sync();b.onclick=()=>{S[key]=!S[key];sync();save();cb&&cb();};};
-toggle('abs','abs','ABS on','ABS off',()=>veh.abs=S.abs); toggle('tc','tc','Traction control on','Traction control off',()=>veh.tc=S.tc);
+toggle('abs','abs','ABS on','ABS off',()=>veh.abs=S.abs); toggle('tc','tc','Traction control on','Traction control off',()=>{veh.tc=S.tc; if(ride)ride.aw=S.tc;});
 toggle('auto','auto','Automatic','Manual (E / Q)',()=>veh.auto=S.auto); toggle('see','see','See-through body','Solid body',()=>car3&&car3.setSee(S.see)); toggle('mouse','mouse','Mouse steering on','Mouse steering');
-if(!['gt3','vy','tt'].includes(opts.car||'gt3')){const o=document.createElement('option');o.value=opts.car;o.textContent=CARS[opts.car].name;$('car').appendChild(o);} $('car').value=S.car; $('car').disabled=LOCK; $('car').onchange=()=>{if(LOCK)return;S.car=$('car').value;save();spawn();};
+if(RLIST){$('car').innerHTML=RLIST.map(k=>`<option value="${k}">${(KIND==='bike'?BIKES:PLANES)[k].name}</option>`).join(''); $('car').onchange=()=>{RKEY=$('car').value;spawn();}; if(KIND==='plane')$('spawn').innerHTML='<option value="runway">Runway (desert)</option><option value="air">In the air</option>';}
+else if(!['gt3','vy','tt'].includes(opts.car||'gt3')){const o=document.createElement('option');o.value=opts.car;o.textContent=CARS[opts.car].name;$('car').appendChild(o);} if(RLIST){$('car').value=RKEY;} else {$('car').value=S.car; $('car').disabled=LOCK; $('car').onchange=()=>{if(LOCK)return;S.car=$('car').value;save();spawn();};}
 $('spawn').value=S.spawn; $('spawn').disabled=MODE!=='free'; $('spawn').onchange=()=>{S.spawn=$('spawn').value;save();spawn();};
 $('recover').onclick=recover;
 const volEl=$('vol'); volEl.value=S.vol; const volLab=()=>$('oVol').textContent=S.vol+'%'; volLab(); volEl.oninput=()=>{S.vol=+volEl.value;volLab();save();sendCfg();};
@@ -188,7 +213,7 @@ $('go').onclick=()=>begin(true); $('goQuiet').onclick=()=>begin(false);
 const STR={hs:[0,1,2,3].map(()=>new Float32Array(64)),pf:[0,1,2,3].map(()=>new Float32Array(64)),cv:[0,1,2,3].map(()=>new Float32Array(64)),ch:new Float32Array(64),sq:new Float32Array(64),sf:new Float32Array(64).fill(900)};
 let ftLP=[0,0,0,0];
 function resetLog(){ftLP=[0,0,0,0];}
-function record(k){const vr=veh.car.trav[0]>0.2?1.6:0.7; let sq=0,ch=0;
+function record(k){if(ride){for(let c=0;c<4;c++){STR.hs[c][k]=0;STR.pf[c][k]=800;STR.cv[c][k]=0;} STR.sq[k]=0;STR.ch[k]=0;STR.sf[k]=900;return;} const vr=veh.car.trav[0]>0.2?1.6:0.7; let sq=0,ch=0;
  for(let c=0;c<4;c++){const sh=veh.shocks[c], C=veh.C[c]; let tj=0; for(const t of sh.tubes)if(t.Q){const A=needleA(t)*0.65*Math.max(0.05,t.cov);tj+=Math.pow(Math.abs(t.Q)/A/25,2);}
   const j=Math.abs(sh.v)/vr; STR.hs[c][k]=Math.min(2.5,0.5*j*j+0.6*tj); STR.pf[c][k]=800+2400*Math.min(1.6,j)+300*Math.min(3,Math.sqrt(tj)); STR.cv[c][k]=sh.cav;
   if(C.Ft>0&&C.grip>0.8&&(C.surf===1||C.surf===4))sq=Math.max(sq,Math.pow((C.grip-0.8)/0.25,1.5)*Math.min(1,C.vslip/2));
@@ -197,7 +222,7 @@ function record(k){const vr=veh.car.trav[0]>0.2?1.6:0.7; let sq=0,ch=0;
 // ---------- HUD ----------
 const gripC=$('grip'), mapC=$('map');
 function prep(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1; if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);} const x=cv.getContext('2d'); x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,r.width,r.height); return [x,r.width,r.height];}
-function drawGrip(){const [x,W,H]=prep(gripC); const s=W/260; x.scale(s,s); const C=veh.C, pos=[[70,78],[190,78],[70,180],[190,180]], rr=30;
+function drawGrip(){if(ride)return drawRide();const [x,W,H]=prep(gripC); const s=W/260; x.scale(s,s); const C=veh.C, pos=[[70,78],[190,78],[70,180],[190,180]], rr=30;
  // steering weight: falls as the front tyres' pneumatic trail collapses near the limit
  const sw=veh.steerWeight; x.fillStyle='rgba(0,0,0,.45)'; x.fillRect(40,10,180,14); x.fillStyle=sw>0.6?'#fff':sw>0.3?'#e8a317':'#e8251a'; x.fillRect(40,10,180*Math.max(0,Math.min(1,sw)),14);
  x.fillStyle='#fff'; x.font='600 12px Inter,sans-serif'; x.textAlign='center'; x.fillText('Steering weight',130,38);
@@ -218,7 +243,35 @@ function drawMap(){const [x,W,H]=prep(mapC); const sc=W/2000, X=v=>(v+1000)*sc, 
  x.fillStyle='#3a3d42'; x.beginPath(); x.arc(X(-120),Y(60),105*sc,0,TAU); x.fill();
  for(const k of ['whoops','jumps','wash','rocks']){const z=T.Z[k];x.fillStyle='rgba(120,80,40,.6)';x.fillRect(X(z.x0),Y(z.z0),(z.x1-z.x0)*sc,(z.z1-z.z0)*sc);}
  const e=qrot(veh.q,[1,0,0]), a=Math.atan2(e[2],e[0]); x.save(); x.translate(X(veh.p[0]),Y(veh.p[2])); x.rotate(a); x.fillStyle='#e8251a'; x.beginPath(); x.moveTo(8,0); x.lineTo(-6,5); x.lineTo(-6,-5); x.closePath(); x.fill(); x.restore();}
-function hudText(){const sp=Math.abs(veh.speed)*3.6, e=veh.E.e, rpm=veh.E.w*30/Math.PI;
+function rideHud(){const k=ride, e=k.E.e, rpm=k.E.w*30/Math.PI;
+ $('rpmI').style.width=Math.min(100,rpm/(e.redline*1.05)*100)+'%'; $('rpmRed').style.width=(100-e.redline/(e.redline*1.05)*100+4)+'%'; $('rpmT').textContent=Math.round(rpm/10)*10+' rpm';
+ if(KIND==='bike'){ $('spd').textContent=Math.round(k.v*3.6); $('gear').textContent=k.gear;
+  $('lamps').innerHTML=`<span class="lamp">Lean ${Math.round(Math.abs(k.phi)*57.3)}°</span><span class="lamp ${k.th>0.05||k.th<-0.03?'on':''}">${k.th<-0.03?'Stoppie':'Wheelie'} ${Math.round(Math.abs(k.th)*57.3)}°</span>`;
+  $('surf').textContent=`Steering ${k.delta>=0?'right':'left'} ${(Math.abs(k.delta)*57.3).toFixed(1)}° ${Math.sign(k.delta)!==Math.sign(k.tgtLean-k.phi)&&Math.abs(k.tgtLean-k.phi)>0.05?'(countersteer)':''} · grip used ${Math.round(Math.min(1.5,k.muUse)*100)}%`;}
+ else { const kn=k.V/0.5144; $('spd').textContent=Math.round(kn); $('gear').textContent=Math.round(k.lever*100); 
+  $('lamps').innerHTML=`<span class="lamp ${k.stall?'on':''}">${k.stall?'STALL':'AoA '+(k.alpha*57.3).toFixed(0)+'°'}</span><span class="lamp">${k.ctl.flaps?'Flaps':'Clean'}</span><span class="lamp">${k.onGround?'On ground':'Airborne'}</span>`;
+  const vs=k.v[1]; $('surf').textContent=`Altitude ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m AGL · climb ${vs>=0?'+':''}${vs.toFixed(1)} m/s · ${Math.round(k.power/1000)} kW · thrust ${(k.thrust/1000).toFixed(1)} kN`;}
+ $('msg').innerHTML=k.crash?`${k.crash.msg}<small>Press R (or B on a gamepad) to recover</small>`:'';}
+function drawRide(){const [x,W,H]=prep(gripC); const s=W/260; x.scale(s,s); const k=ride; x.textAlign='center'; x.fillStyle='#fff'; x.font='600 12px Inter,sans-serif';
+ if(KIND==='bike'){const cx=130,cy=120,r=80, lean=k.phi, max=Math.min(k.B.maxLean,Math.atan(k.B.mu));
+  x.strokeStyle='rgba(0,0,0,.45)'; x.lineWidth=14; x.beginPath(); x.arc(cx,cy,r,Math.PI+0.2,-0.2); x.stroke();
+  x.strokeStyle='#e8251a'; x.lineWidth=4; for(const sd of [-1,1]){const a=-Math.PI/2+sd*max; x.beginPath(); x.moveTo(cx+Math.cos(a)*(r-10),cy+Math.sin(a)*(r-10)); x.lineTo(cx+Math.cos(a)*(r+10),cy+Math.sin(a)*(r+10)); x.stroke();}
+  const a=-Math.PI/2+lean; x.strokeStyle=k.muUse>0.9?'#e8251a':k.muUse>0.7?'#e8a317':'#fff'; x.lineWidth=5; x.beginPath(); x.moveTo(cx,cy); x.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r); x.stroke();
+  const ta=-Math.PI/2+k.tgtLean; x.fillStyle='#2f7fd8'; x.beginPath(); x.arc(cx+Math.cos(ta)*r,cy+Math.sin(ta)*r,6,0,TAU); x.fill();
+  x.fillStyle='#fff'; x.fillText('Lean angle · blue = asked for · red = grip limit',130,150);
+  const sd=Math.max(-1,Math.min(1,k.delta/0.12)); x.fillStyle='rgba(0,0,0,.45)'; x.fillRect(40,170,180,12); x.fillStyle=Math.sign(k.delta)!==Math.sign(k.tgtLean-k.phi)&&Math.abs(k.tgtLean-k.phi)>0.05?'#e8a317':'#fff'; x.fillRect(130,170,sd*90,12);
+  x.fillStyle='#fff'; x.fillText('Steering angle (amber = countersteer)',130,198); x.fillStyle='rgba(0,0,0,.45)'; x.fillRect(40,208,180,10); x.fillStyle=k.muUse>0.9?'#e8251a':'#2fb35a'; x.fillRect(40,208,180*Math.min(1,k.muUse),10); x.fillStyle='#fff'; x.fillText('Tyre grip used',130,232);}
+ else { // artificial horizon
+  const cx=130,cy=100,r=78, e=qrot(k.q,[1,0,0]), up=qrot(k.q,[0,1,0]), right=qrot(k.q,[0,0,1]), pitch=Math.asin(Math.max(-1,Math.min(1,e[1]))), bank=Math.atan2(right[1],up[1]);
+  x.save(); x.beginPath(); x.arc(cx,cy,r,0,TAU); x.clip(); x.translate(cx,cy); x.rotate(bank); const off=pitch*57.3*2.2;
+  x.fillStyle='#3f7fc4'; x.fillRect(-200,-300+off,400,300); x.fillStyle='#7a5532'; x.fillRect(-200,off,400,300); x.strokeStyle='#fff'; x.lineWidth=2; x.beginPath(); x.moveTo(-200,off); x.lineTo(200,off); x.stroke();
+  for(let d=-30;d<=30;d+=10){if(!d)continue; const y=off-d*2.2; x.beginPath(); x.moveTo(-20,y); x.lineTo(20,y); x.stroke();} x.restore();
+  x.strokeStyle='#e8a317'; x.lineWidth=4; x.beginPath(); x.moveTo(cx-45,cy); x.lineTo(cx-12,cy); x.lineTo(cx,cy+8); x.lineTo(cx+12,cy); x.lineTo(cx+45,cy); x.stroke();
+  x.strokeStyle='#fff'; x.lineWidth=2; x.beginPath(); x.arc(cx,cy,r,0,TAU); x.stroke();
+  const am=k.P.amax; x.fillStyle='rgba(0,0,0,.45)'; x.fillRect(236,20,14,160); const af=Math.max(0,Math.min(1,(k.alpha+0.05)/(am+0.1))); x.fillStyle=k.stall?'#e8251a':af>0.8?'#e8a317':'#2fb35a'; x.fillRect(236,180-160*af,14,160*af);
+  x.fillStyle='#fff'; x.fillText('AoA',243,196); x.fillStyle='rgba(0,0,0,.45)'; x.fillRect(10,20,14,160); x.fillStyle='#fff'; x.fillRect(10,180-160*k.lever,14,160*k.lever); x.fillText('Thr',17,196);
+  x.fillText(`${Math.round(k.V/0.5144)} kn · ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m`,130,200); if(k.stall){x.fillStyle='#e8251a'; x.font='700 16px Inter'; x.fillText('STALL',130,226);}}}
+function hudText(){if(ride)return rideHud();const sp=Math.abs(veh.speed)*3.6, e=veh.E.e, rpm=veh.E.w*30/Math.PI;
  $('spd').textContent=Math.round(sp); $('gear').textContent=veh.gear===-1?'R':veh.gear===0?'N':veh.gear;
  $('rpmI').style.width=Math.min(100,rpm/(e.redline*1.05)*100)+'%'; $('rpmRed').style.width=(100-e.redline/(e.redline*1.05)*100+4)+'%'; $('rpmT').textContent=Math.round(rpm/10)*10+' rpm';
  const absOn=veh.C.some(c=>c.abs<0.95), tcOn=veh.tcF<0.95;
@@ -274,8 +327,9 @@ function snapshot(){if(!veh)return null; const r=v=>Math.round(v*1000)/1000;
 let last=performance.now(), hudT=0, acc=0, tickT=0;
 function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now;
  if(veh&&$('start').hidden){inputs(dtR);
-  acc+=dtR; let M=Math.floor(acc/DT); acc-=M*DT; if(M>500){M=500;acc=0;}
+  acc+=dtR; let M=Math.floor(acc/DT); acc-=M*DT; if(ride){acc=0;} if(M>500){M=500;acc=0;}
   const N=Math.max(1,Math.min(60,Math.round(dtR*1000))), t0=veh.t, evs=[]; let k=-1;
+  if(ride){const sub=KIND==='bike'?1/1000:1/240; let left=dtR; while(left>1e-6){const h=Math.min(sub,left); (KIND==='bike'?bikeStep:planeStep)(ride,h); left-=h;} M=0;}
   for(let j=0;j<M;j++){vehicleStep(veh,DT); const kk=Math.floor(j*N/M); while(k<kk){k++;record(k);}
    for(let c=0;c<4;c++){const sh=veh.shocks[c]; if(sh.ev.length){for(const e of sh.ev){e.c=c;evs.push(e);} sh.ev.length=0;}}
    if(veh.events.length){for(const e of veh.events)if(e.k!=='shift')evs.push(e); veh.events.length=0;}}
@@ -284,7 +338,7 @@ function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now;
    ev:evs.slice(-60).map(e=>({o:(e.t-t0)/sd*N,c:e.c,k:e.k,i:e.i||0,a:e.a})),sp:Math.abs(veh.speed),slow:1});
    AU.post({type:'eng',rpm:veh.E.w*30/Math.PI,blow:veh.E.blow,thr:veh.E.thrEff,cut:veh.E.cut?1:0,listen:S.cam==='cockpit'?'cabin':'chase'});}
   lapTick(); othersTick(dtR); if(hooks.onTick&&now-tickT>100){tickT=now;hooks.onTick(lapInfo());}
-  if(R){car3.update(veh,M*DT); camera(dtR);}
+  if(R){car3.update(veh,ride?dtR:M*DT); camera(dtR);}
   if(now-hudT>50){hudT=now;hudText();drawGrip();drawMap();}}
  if(R){const v=$('view'), w=v.clientWidth, h=v.clientHeight; if(R.w!==w||R.h!==h){R.ren.setSize(w,h,false);R.cam.aspect=w/h;R.cam.updateProjectionMatrix();R.w=w;R.h=h;}
   if(veh&&!$('start').hidden){car3.update(veh,0);camera(dtR);} R.ren.render(R.scene,R.cam);}

@@ -3,7 +3,7 @@
 Run after editing anything in tools/src:  python3 tools/gen-core.py"""
 import re, os
 here=os.path.dirname(os.path.abspath(__file__)); src=os.path.join(here,'src')
-CORE=['model.js','enginecore.js','engmaps.js','terrain.js','vehicle.js','engine3d.js','englab.js','custom.js','frame3d.js','car3d.js','synth.js','engsynth.js']
+CORE=['model.js','enginecore.js','engmaps.js','terrain.js','vehicle.js','engine3d.js','englab.js','custom.js','ride.js','frame3d.js','car3d.js','synth.js','engsynth.js']
 strip=lambda t: re.sub(r"\nif\(typeof module!=='undefined'\)module\.exports=\{[^}]*\};?","",'\n'+t)
 def ctl(name,file):
     body=open(os.path.join(src,file)).read()
@@ -22,7 +22,7 @@ for f in CORE: out.append(f"// ================ {f} ================\n"+strip(op
 out.append(ctl('startWorld','world.js')); out.append(ctl('startLab','lab.js'))
 out.append(""" return {CARS,BODY,TYRE,ENGINES,ENGINE_GEO,DRIVE,SURF,createTerrain,createVehicle,vehicleStep,placeVehicle,qrot,geoAt,geoPt,buildGeo,
   makeEngine3D,engineSoundCfg,makeFrame,makeCar3D,makeEnvironment,pistonCycle,shockSynth,engSynth,startWorld,startLab,
-  LAB,TURBOS,TYRES,MUFFLERS,newBuild,buildEngineDef,ecuDefaults,buildPoint,dynoSweep,registerBuild,buildSoundCfg,previewEngine,ECU_LOAD,ENGINE_SND,ENG_MAPS};
+  LAB,TURBOS,TYRES,MUFFLERS,newBuild,buildEngineDef,ecuDefaults,buildPoint,dynoSweep,registerBuild,buildSoundCfg,previewEngine,ECU_LOAD,ENGINE_SND,ENG_MAPS,BIKES,PLANES,createBike,bikeStep,createPlane,planeStep,registerLabEngine};
 }
 """)
 open(os.path.join(here,'..','lib','sim','core.js'),'w').write(''.join(out))

@@ -26,7 +26,9 @@ function makeFrame(car,corners){
  const ySill=Z(gc+(heavy?0.12:0.1)), yRoof=Z(ht-0.04), yBelt=Z(gc+(ht-gc)*0.56), yCowl=Z(gc+(ht-gc)*0.6);
  const roofW=Bh*(st.open?0.92:0.8), rt=car.rt, yWC=Z(rt);
  // body-fixed suspension hardpoints (inner pivots, shock tops, rocker pivots, steering rack ends)
- const HP=c=>{const g=c.g, o={}; if(!g||g.solid)return o; for(const n of ['LI','UI','SU','Pv','T']){const p=geoPt(g,n,0,0); if(p)o[n]=V3(c.x,Z(p.z),c.sg*p.y);} return o;};
+ const HP=c=>{const g=c.g, o={}; if(!g||g.solid)return o; for(const n of ['LI','UI','SU','Pv','T']){const p=geoPt(g,n,0,0); if(!p)continue; if(n==='Pv'&&(g.type==='tb'||Math.abs(p.y)>1.2))continue; o[n]=V3(c.x,Z(p.z),c.sg*p.y);}
+  // torsion beam: its trailing arms pivot on body brackets ahead of the axle ('Pv' there is a side-view length, not a lateral point)
+  if(g.type==='tb')o.TB=V3(c.x+0.45,Z(rt),c.sg*(Math.max(car.tf,car.tr)/2-0.3)); return o;};
  const hp=corners.map(c=>({c,p:HP(c)}));
  const mount=(xa,sideZ)=>{ // inner mounting line for an axle: the most inboard pivot, or a default
   let zin=Bh*0.55, y=yWC; for(const q of hp)if(Math.abs(q.c.x-xa)<0.01&&q.p.LI){zin=Math.min(zin,Math.abs(q.p.LI.z)); y=q.p.LI.y;} return {z:zin,y};};
@@ -54,7 +56,8 @@ function makeFrame(car,corners){
   for(const p of P){if(p.UI)T(V3(xa-0.15,p.UI.y,p.UI.z),V3(xa+0.15,p.UI.y,p.UI.z),0.022,black);
    if(p.SU){const top=p.SU, base=V3(xa,railY,Math.sign(top.z)*railZ); if(!tube){const tw2=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.11,Math.max(0.05,top.y-base.y),14,1,true),steel); tw2.position.set(xa,(top.y+base.y)/2,(top.z+base.z)/2); G.add(tw2);} else T(base,top,0.03,cage);
     if(p.UI)T(top,V3(xa,p.UI.y,p.UI.z),0.02,cage);}
-   if(p.Pv)T(p.Pv,V3(xa,railY,Math.sign(p.Pv.z)*railZ),0.022,black);}
+   if(p.Pv)T(p.Pv,V3(xa,railY,Math.sign(p.Pv.z)*railZ),0.022,black);
+   if(p.TB){T(p.TB,V3(p.TB.x,railY,Math.sign(p.TB.z)*railZ),0.03,black); T(p.TB,V3(p.TB.x+0.12,railY,Math.sign(p.TB.z)*railZ),0.022,black);}}
   const tops=P.filter(p=>p.SU); if(tops.length===2&&!tube)T(tops[0].SU,tops[1].SU,0.016,alu);}   // strut brace
  // solid axles: link mounts on the frame rails
  for(const ax of [F,R]){const g=ax[0].g; if(!g||!g.solid)continue; const xa=ax[0].x, dir=ax[0].a===0?-1:1;

@@ -1,0 +1,267 @@
+// ===== Bikes and planes: their own physics, the engine-lab engines, frame-style 3D models =====
+// Both expose the same small interface the world uses: step(dt,input), a vehicle-like pose object (p,q,v,t,speed,car,E,...),
+// a 3D root with update(), hud(), and recover(). Coordinates match the cars: x forward, y up, z right; quaternion [w,x,y,z].
+
+// --- a stock engine-lab engine as a runtime engine (maps, sound, 3D model), cached per engine ---
+const LABKEYS={};
+function registerLabEngine(base){
+ if(LABKEYS[base])return LABKEYS[base];
+ const e=JSON.parse(JSON.stringify(LAB.ENGINES[base])); e.ve=LAB.ENGINES[base].ve; e.knockCal=LAB.ENGINES[base].knockCal;
+ const key='lab_'+base, R=[], dr=Math.max(100,Math.round(e.redline/30/50)*50); for(let r=Math.max(300,Math.round(e.idle*0.6));r<=e.redline+dr;r+=dr)R.push(r);
+ const TH=[0,0.03,0.08,0.15,0.25,0.4,0.6,0.8,1], tq=[],bl=[],pm=[];
+ for(const r of R)for(const t of TH){const c=LAB.engineCycle(e,{rpm:r,throttle:t===0?0.004:t}), pEO=c.pa&&c.EO!=null?c.pa[Math.min(c.pa.length-1,Math.round(c.EO))]:c.pexh*2;
+  tq.push(+c.torque.toFixed(1)); bl.push(+(t===0?0.05:Math.max(0,(pEO-c.pexh)/1e5)).toFixed(2)); pm.push(+(c.pman/1e5).toFixed(3));}
+ ENG_MAPS[key]={R,TH,tq,bl,pm};
+ const litres=Math.PI/4*e.bore*e.bore*e.stroke*e.cyl/1e6, banks=(e.exhaust&&e.exhaust.banks)||[{L:1.5,pan:0,hdr:0}];
+ ENGINES[key]={name:e.name,type:e.type,cyl:e.cyl,idle:e.idle,redline:e.redline,cut:e.cut||e.redline,inertia:(e.veh&&e.veh.bike?0.012:0.08)+0.03*litres,
+  fire:e.fire,bank:banks.length>1?e.bank:e.fire.map(()=>0),exhaust:{banks,muf:e.exhaust.muf||'stock',intake:e.exhaust.intake||0.8,mech:e.exhaust.mech||0.8}};
+ ENGINE_GEO[key]={type:e.type,layout:e.layout,cyl:e.cyl,bore:e.bore,stroke:e.stroke,rod:e.rod,cr:e.cr,bankAngle:e.bankAngle||(e.layout==='V'?90:0),fire:e.fire,bank:e.bank,valves:e.valves||null};
+ ENGINE_SND[key]={banks,muf:ENGINES[key].exhaust.muf,intake:ENGINES[key].exhaust.intake,mech:ENGINES[key].exhaust.mech,idle:e.idle,redline:e.redline};
+ return LABKEYS[base]=key;}
+
+const Q=(w,x,y,z)=>[w,x,y,z], qn=q=>{const n=Math.hypot(...q)||1;return q.map(v=>v/n);};
+const qax=(ax,a)=>{const s=Math.sin(a/2);return [Math.cos(a/2),ax[0]*s,ax[1]*s,ax[2]*s];};
+
+// ===================== BIKES =====================
+// Point-mass-plus-lean model: lean balance h·φ'' = g·sinφ − a·cosφ with a = v²·tanδ/L. A rider controller picks the
+// steer angle that brings the lean to the target, so countersteer appears by itself. Tyre grip limits the lean;
+// past it the bike low-sides. Pitch: wheelies about the rear contact, stoppies about the front.
+const BIKES={
+ r1:{name:'Yamaha YZF-R1 (superbike)',engine:'r1',wb:1.405,h:0.66,b:0.69,rake:24,mu:1.3,maxLean:0.95,style:'sport'},
+ pv4:{name:'Ducati Panigale V4',engine:'pv4',wb:1.469,h:0.66,b:0.70,rake:24.5,mu:1.3,maxLean:0.95,style:'sport'},
+ st765:{name:'Triumph Street Triple 765 (naked)',engine:'st765',wb:1.405,h:0.70,b:0.68,rake:23.9,mu:1.2,maxLean:0.9,style:'naked'},
+ m8:{name:'Harley-Davidson cruiser (M8 107)',engine:'m8',wb:1.695,h:0.62,b:0.82,rake:29,mu:1.0,maxLean:0.55,style:'cruiser'},
+ ktm450:{name:'KTM 450 SX-F (motocross)',engine:'ktm450',wb:1.485,h:0.78,b:0.70,rake:26.5,mu:1.05,maxLean:0.85,style:'mx'},
+ yz250:{name:'Yamaha YZ250 (two-stroke motocross)',engine:'yz250',wb:1.485,h:0.78,b:0.70,rake:26.5,mu:1.05,maxLean:0.85,style:'mx'}};
+
+function createBike(key,T,pos,yaw){
+ const B=BIKES[key], ek=registerLabEngine(B.engine), L=LAB.ENGINES[B.engine], V=L.veh, E=createEngine(ek);
+ const m=V.mass, rw=V.rw||0.31;
+ const car={name:B.name,len:B.wb+0.7,ht:1.25,h:B.h,wb:B.wb,tf:0.5,tr:0.5,rt:rw,style:'bike',m};
+ const k={key,B,T,E,V,m,rw,car,x:pos[0],z:pos[2],y:0,vy:0,psi:yaw||0,v:0,phi:0,dphi:0,delta:0,th:0,dth:0,gear:1,shiftT:0,air:false,crash:null,t:0,slip:0,
+  ctl:{thr:0,brk:0,steer:0,hand:0,up:0,dn:0},tgtLean:0,muUse:0,front:0,rear:0};
+ k.y=T.height(k.x,k.z); placePose(k); return k;}
+function placePose(k){const qY=qax([0,1,0],k.psi), qP=qax([0,0,1],k.th), qR=qax([1,0,0],k.phi);
+ k.q=qn(qmul(qmul(qY,qP),qR)); const f=[Math.cos(k.psi),0,-Math.sin(k.psi)];
+ k.p=[k.x+f[0]*(k.B.b-k.B.wb/2)*0,k.y+k.B.h*Math.cos(k.phi),k.z]; k.vel=[f[0]*k.v,k.vy,f[2]*k.v];}
+function bikeStep(k,dt){const B=k.B, g=9.81, c=k.ctl, E=k.E, e=E.e, L=B.wb, V=k.V;
+ k.t+=dt; const T=k.T, f=[Math.cos(k.psi),0,-Math.sin(k.psi)];
+ const surf=T.surface(k.x,k.z), sm=(T.SURF[surf]&&T.SURF[surf].muR)||0.6, mu=B.mu*(B.style==='mx'?Math.max(sm,0.75):sm);
+ if(k.crash){ // sliding on its side
+  k.v*=Math.max(0,1-dt*1.6); k.phi+=(Math.sign(k.phi||1)*1.45-k.phi)*Math.min(1,dt*6); k.x+=f[0]*k.v*dt; k.z+=f[2]*k.v*dt; k.y=T.height(k.x,k.z); E.w+=(e.idle*Math.PI/30-E.w)*dt; engineTorque(E,0,dt); placePose(k); return;}
+ // ---- engine, clutch and gearbox ----
+ const rpm=E.w*30/Math.PI, ratio=V.gears[k.gear-1]*V.final, wWheel=k.v/k.rw, wIn=wWheel*ratio;
+ let thr=c.thr; if(k.shiftT>0){k.shiftT-=dt;thr=0;}
+ // the rider slips the clutch: it only takes full torque once the engine is above a launch rpm that rises with throttle
+ const rL=e.idle+(0.2+0.35*thr)*(e.redline-e.idle), engage=Math.min(1,Math.max(0,(rpm-e.idle*1.1)/Math.max(200,rL-e.idle*1.1)));
+ const Teng=engineTorque(E,thr,dt), TcMax=1.4*Math.max(...ENG_MAPS[E.key].tq)*engage*engage;
+ const Tc=Math.max(-TcMax,Math.min(TcMax,40*(E.w-wIn)));
+ E.w+=(Teng-Tc)/e.inertia*dt; E.w=Math.max(e.idle*0.5*Math.PI/30,Math.min(e.redline*1.03*Math.PI/30,E.w));
+ // automatic shifting unless the rider shifts
+ if(k.shiftT<=0){if(c.up){c.up=0;if(k.gear<V.gears.length){k.gear++;k.shiftT=0.06;}} if(c.dn){c.dn=0;if(k.gear>1){k.gear--;k.shiftT=0.06;}}
+  if(k.auto!==false){if(rpm>e.redline*0.96&&k.gear<V.gears.length&&thr>0.3){k.gear++;k.shiftT=0.05;} else if(k.gear>1&&rpm<e.redline*0.45&&thr<0.9){const nr=k.v/k.rw*V.gears[k.gear-2]*V.final*30/Math.PI; if(nr<e.redline*0.85){k.gear--;k.shiftT=0.05;}}}}
+ // ---- longitudinal: drive, brakes, drag, load transfer, wheelie and stoppie ----
+ let Fdrive=Tc*ratio*0.95/k.rw; if(k.aw!==false&&k.th>0.06){const cut=Math.max(0,1-(k.th-0.06)/0.1); Fdrive*=cut; if(cut<1)E.w-=(1-cut)*E.w*0.02;}   // wheelie control (like the electronics on a modern bike)
+ const Fbrk=c.brk*k.m*g*1.15, Frear=(c.hand?0.6:0.3)*c.brk*0+(c.hand?k.m*g*0.5:0);
+ const drag=0.5*1.2*(V.cda||0.35)*k.v*k.v+k.m*g*0.015;
+ const lat=k.v*k.v*Math.tan(k.delta)/L, latUse=Math.abs(lat)/(mu*g);
+ const longCap=0.97*mu*k.m*g*Math.sqrt(Math.max(0,1-latUse*latUse));   // cornering ABS and traction control: drive and brakes get only the grip the corner leaves
+ let Fx=Math.max(-longCap,Math.min(longCap,(k.v>0.2?Fdrive:Math.max(0,Fdrive))-(k.v>0.05?Fbrk+Frear:0)))-drag*Math.sign(k.v);
+ if(k.v<0.3&&Fx<0&&c.thr<0.05)Fx=-k.v*k.m/dt;   // brakes hold the bike at a standstill
+ const ax=Fx/k.m; k.v=Math.max(0,k.v+ax*dt);
+ k.muUse=Math.min(1.5,Math.hypot(ax/(mu*g),latUse)); k.slip=latUse;
+ // pitch: wheelie (about the rear contact) and stoppie (about the front contact)
+ const Ip=k.m*(B.h*B.h+0.25), arm=B.h*Math.cos(k.th);
+ if(k.th>=0){const Mw=(Fdrive>0?Math.min(Fdrive,mu*k.m*g):0)*arm-k.m*g*(B.b*Math.cos(k.th)-B.h*Math.sin(k.th)); if(k.th>0||Mw>0){k.dth+=Mw/Ip*dt; k.th+=k.dth*dt; if(k.th<0){k.th=0;k.dth=0;}}}
+ if(k.th<=0){const Ms=-(Fbrk>0?Math.min(Fbrk,mu*k.m*g*1.05):0)*arm+k.m*g*((L-B.b)*Math.cos(k.th)+B.h*Math.sin(-k.th)); if(k.th<0||Ms<0){k.dth+=Ms/Ip*dt; k.th+=k.dth*dt; if(k.th>0){k.th=0;k.dth=0;}}}
+ if(k.th>1.25){k.crash={msg:'Looped the wheelie'};} if(k.th<-0.9){k.crash={msg:'Went over the bars'};}
+ // ---- steering, lean and grip ----
+ const maxL=Math.min(B.maxLean,Math.atan(mu*0.8))*(1-0.75*Math.min(1,c.brk));   // under braking the rider stands the bike up
+ const lr=c.brk>0.2?1.8:1.0; k.tgtLean+=Math.max(-dt*lr,Math.min(dt*lr,c.steer*maxL-k.tgtLean)); const tgt=k.tgtLean;
+ let delta;
+ if(k.v<2.5){delta=c.steer*0.55*(1-k.v/3.5); k.phi+=(0-k.phi)*Math.min(1,dt*4); k.dphi=0;}   // walking pace: the rider's feet hold it up
+ else{const want=6*(tgt-k.phi)-5*k.dphi, aReq=(g*Math.sin(k.phi)-B.h*want)/Math.max(0.2,Math.cos(k.phi));
+  delta=Math.atan(Math.max(-mu*g*1.04,Math.min(mu*g*1.04,aReq))*L/(k.v*k.v));}
+ const dmax=k.v<5?0.6:Math.max(0.03,0.6*5/k.v); delta=Math.max(-dmax,Math.min(dmax,delta)); k.delta+=(delta-k.delta)*Math.min(1,dt*30);
+ if(k.v>=2.5){const a=k.v*k.v*Math.tan(k.delta)/L; k.dphi+=(g*Math.sin(k.phi)-a*Math.cos(k.phi))/B.h*dt; k.phi+=k.dphi*dt;
+  if(Math.abs(a)>mu*g*1.1&&k.v>6)k.crash={msg:'Low-side: the tyres ran out of grip'}; if(Math.abs(k.phi)>1.25)k.crash={msg:k.muUse>0.9?'Low-side: the tyres ran out of grip':'Fell over'};}
+ if(k.th<-0.02)k.delta*=0.5;
+ // ---- yaw and position, terrain following and jumps ----
+ k.psi-=k.v*Math.tan(k.delta)/L*dt*(k.th>0.05?0.2:1);
+ k.x+=f[0]*k.v*dt; k.z+=f[2]*k.v*dt;
+ const gy=T.height(k.x,k.z);
+ if(k.air){k.vy-=g*dt; k.y+=k.vy*dt; if(k.y<=gy){k.air=false; if(k.vy<-9)k.crash={msg:'Landed too hard'}; k.y=gy; k.vy=0;}}
+ else{const prev=k.y; k.y=gy; const vyN=(gy-prev)/dt; if(vyN<k.vy-3&&k.v>6){k.air=true; k.y=prev; } k.vy=vyN; if(!k.air&&k.v>8&&k.vy>4)k.air=false;}
+ if(k.air&&!k.lastAir)k.vy=Math.max(k.vy,0); k.lastAir=k.air;
+ placePose(k);}
+
+// ---- bike model: frame tubes, fork that steers on the rake axis, swingarm, wheels, the engine, and a rider who hangs off ----
+function bike3D(k){
+ const B=k.B, root=new THREE.Group(), body=new THREE.Group(); root.add(body);
+ const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:0.6,roughness:0.4},o||{}));
+ const steel=M(B.style==='mx'?0xe8641e:B.style==='cruiser'?0x1c1d20:0xc9ced3), dark=M(0x1d1f22,{roughness:0.7}), chrome=M(0xd8dde2,{metalness:1,roughness:0.15}), rubber=M(0x151617,{roughness:0.95,metalness:0});
+ const V3=(x,y,z)=>new THREE.Vector3(x,y,z), Y0=V3(0,1,0);
+ const T=(g,a,b,r,m)=>{const d=b.clone().sub(a), L=d.length(), o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,10),m||steel); o.position.copy(a).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; g.add(o); return o;};
+ const wb=B.wb, xR=-B.b, xF=wb-B.b, h=B.h, rw=k.rw, yW=rw-h;   // body frame: origin at the CG
+ const wheel=(r,w)=>{const g=new THREE.Group(); const tyre=new THREE.Mesh(new THREE.TorusGeometry(r-w/2,w/2,14,40),rubber); g.add(tyre);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(r-w*0.9,0.012,8,36),B.style==='mx'?chrome:dark); g.add(rim);
+  if(B.style==='mx'||B.style==='cruiser'){for(let i=0;i<24;i++){const a=i/24*Math.PI*2, s=new THREE.Mesh(new THREE.CylinderGeometry(0.003,0.003,r-w*0.9,4),chrome); s.position.set(Math.cos(a)*(r-w*0.9)/2,Math.sin(a)*(r-w*0.9)/2,0); s.rotation.z=a-Math.PI/2; g.add(s);}}
+  else for(let i=0;i<5;i++){const a=i/5*Math.PI*2, s=new THREE.Mesh(new THREE.BoxGeometry(0.03,r-w*0.9,0.02),dark); s.position.set(Math.cos(a)*(r-w*0.9)/2,Math.sin(a)*(r-w*0.9)/2,0); s.rotation.z=a-Math.PI/2; g.add(s);}
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(r*0.48,r*0.48,0.006,32),chrome); disc.rotation.x=Math.PI/2; disc.position.z=0.06; g.add(disc); return g;};
+ const rearW=wheel(rw,B.style==='mx'?0.11:0.19), frontW=wheel(B.style==='mx'?0.36:rw*0.98,B.style==='mx'?0.08:0.12);
+ // steering head and twin-spar (or cradle) frame
+ const rake=B.rake*Math.PI/180, head=V3(xF-0.27,yW+0.62,0), axisUp=V3(-Math.sin(rake),Math.cos(rake),0);
+ const pivot=V3(xR+0.58,yW+0.12,0);
+ for(const s of [-1,1]){T(body,head.clone().add(V3(-0.05,0,s*0.06)),pivot.clone().add(V3(0.02,0.18,s*0.12)),0.022); T(body,head.clone().add(V3(-0.02,-0.08,s*0.05)),pivot.clone().add(V3(0.05,0.02,s*0.11)),0.016);
+  T(body,pivot.clone().add(V3(0,0.18,s*0.12)),V3(xR+0.18,yW+0.55,s*0.09),0.012);   // seat subframe
+  T(body,pivot.clone().add(V3(0,0.02,s*0.11)),pivot.clone().add(V3(0,0.2,s*0.12)),0.02);}
+ T(body,head.clone().addScaledVector(axisUp,-0.09),head.clone().addScaledVector(axisUp,0.09),0.035,dark);
+ // engine: transverse crank, cylinders tipped forward
+ const EM=makeEngine3D(k.E.key); if(EM){const em=EM.group; const sc=B.style==='cruiser'?1:1; em.scale.setScalar(sc); em.position.set((xF+xR)/2-0.02,yW+0.22,0); em.rotation.z=B.style==='cruiser'?0:-0.45; body.add(em); k.EM=EM;}
+ // swingarm (pitches with the rear wheel) and rear wheel
+ const arm=new THREE.Group(); arm.position.copy(pivot); body.add(arm);
+ for(const s of [-1,1])T(arm,V3(0,0,s*0.11),V3(xR-pivot.x,yW-pivot.y,s*0.1),0.025);
+ rearW.position.set(xR-pivot.x,yW-pivot.y,0); arm.add(rearW);
+ // fork: rotates about the steering axis; front wheel at the fork foot
+ const fork=new THREE.Group(); fork.position.copy(head); body.add(fork); const fq=new THREE.Quaternion();
+ const foot=V3(xF,yW,0).sub(head);
+ for(const s of [-1,1])T(fork,V3(0,0.06,s*0.1),foot.clone().add(V3(0,0,s*0.1)),0.024,B.style==='cruiser'?chrome:M(0xb08a2a,{metalness:0.9}));
+ frontW.position.copy(foot); fork.add(frontW);
+ const bar=T(fork,V3(-0.12,0.1,-0.34),V3(-0.12,0.1,0.34),0.011,dark);
+ // rider: hips on the seat, torso over the tank, hangs off into corners
+ const rider=new THREE.Group(); rider.position.set(xR+0.62,yW+0.86,0); body.add(rider);
+ const suit=M(0x2a2f36,{roughness:0.8,metalness:0}), helm=M(0xe8251a,{roughness:0.3,metalness:0.2});
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry?new THREE.CapsuleGeometry(0.16,0.42,6,12):new THREE.CylinderGeometry(0.16,0.16,0.6,12),suit);
+ torso.position.set(0.18,0.2,0); torso.rotation.z=B.style==='sport'?-1.0:B.style==='cruiser'?0.1:-0.5; rider.add(torso);
+ const helmet=new THREE.Mesh(new THREE.SphereGeometry(0.15,16,12),helm); helmet.position.set(B.style==='sport'?0.52:0.36,B.style==='sport'?0.43:0.62,0); rider.add(helmet);
+ for(const s of [-1,1]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.065,0.62,8),suit); leg.position.set(-0.02,-0.18,s*0.17); leg.rotation.z=-0.9; rider.add(leg);}
+ let spin=0;
+ function update(kk,dt){root.position.set(kk.p[0],kk.p[1],kk.p[2]); root.quaternion.set(kk.q[1],kk.q[2],kk.q[3],kk.q[0]);
+  // the steering axis turns the fork; the swingarm and fork stay at static sag here
+  fq.setFromAxisAngle(axisUp,-kk.delta*Math.cos(rake)); fork.quaternion.copy(fq);
+  spin-=kk.v/kk.rw*dt; rearW.rotation.z=spin; frontW.rotation.z=spin*kk.rw/0.33;
+  rider.position.z=-Math.sign(kk.phi)*Math.min(0.22,Math.abs(kk.phi)*0.35); rider.rotation.x=-kk.phi*0.25;
+  if(k.EM)k.EM.step(kk.E.w*dt);}
+ return {root,update};}
+
+// ===================== PLANES =====================
+// Rigid body with stability derivatives (standard aircraft axes inside, converted to the world's axes).
+// Lift: linear to the stall, then a flat-plate fall-off; induced drag k·CL²; damping in pitch, roll and yaw.
+// Propeller: constant-speed; thrust is the smaller of momentum-theory static thrust and η·P/V.
+const PLANES={
+ spitfire:{name:'Supermarine Spitfire Mk I (Merlin III)',engine:'merlin',m:2700,S:22.48,b:11.23,c:2.13,CLa:4.6,CL0:0.12,amax:0.27,CD0:0.022,e:0.85,
+  Cma:-0.55,Cmq:-14,Cmde:-1.25,Cm0:0.02,Clb:-0.07,Clp:-0.45,Clda:0.16,Clr:0.1,Cnb:0.085,Cnr:-0.13,Cndr:0.075,Cyb:-0.45,I:[11500,26500,15500],prop:3.28,gearR:0.477,gov:2850,
+  gear:[[0.45,-1.95,-0.83],[0.45,-1.95,0.83],[-5.9,-0.95,0]],tail:true,vr:38,len:9.12,ht:3.86,sweep:'ellipse'},
+ trojan:{name:'T-28-type trainer (Cyclone 9 radial)',engine:'cyclone',m:3600,S:25.9,b:12.22,c:2.2,CLa:4.8,CL0:0.2,amax:0.28,CD0:0.03,e:0.8,
+  Cma:-0.7,Cmq:-16,Cmde:-1.3,Cm0:0.03,Clb:-0.09,Clp:-0.5,Clda:0.17,Clr:0.1,Cnb:0.1,Cnr:-0.15,Cndr:0.08,Cyb:-0.5,I:[17000,36000,22000],prop:3.05,gearR:0.5625,gov:2500,
+  gear:[[2.6,-1.75,0],[-0.45,-1.85,-1.6],[-0.45,-1.85,1.6]],tail:false,vr:40,len:10.06,ht:3.86,sweep:'taper'}};
+
+function createPlane(key,T,pos,yaw,air){
+ const P=PLANES[key], ek=registerLabEngine(P.engine), E=createEngine(ek), L=LAB.ENGINES[P.engine];
+ const car={name:P.name,len:P.len,ht:P.ht,h:1.9,wb:4,tf:2,tr:2,rt:0.35,style:'plane',m:P.m};
+ const k={key,P,T,E,car,m:P.m,p:[pos[0],0,pos[2]],v:[0,0,0],q:qax([0,1,0],yaw||0),w:[0,0,0],t:0,ctl:{thr:0,brk:0,steer:0,hand:0,pitch:0,roll:0,yaw:0,up:0,dn:0},
+  lever:air?0.75:0,de:0,da:0,dr:0,alpha:0,beta:0,V:0,stall:false,onGround:true,crash:null,gearF:[0,0,0],propA:0,speed:0,gear:1,rpm:0,
+  E_e:L,maxP:(L.pub&&L.pub.kW||900)*1000};
+ const h=T.height(pos[0],pos[2]);
+ if(air){k.p[1]=h+600; const f=qrot(k.q,[1,0,0]); k.v=f.map(x=>x*95); k.onGround=false; E.w=P.gov*Math.PI/30;}
+ else{const pitch=P.tail?Math.atan2(P.gear[0][1]-P.gear[2][1],P.gear[0][0]-P.gear[2][0]):0; k.q=qmul(qax([0,1,0],yaw||0),qax([0,0,1],-pitch)); k.p[1]=h+(P.tail?1.95:1.85)+0.02;}
+ k.vel=k.v; return k;}
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, e=E.e; k.t+=dt;
+ if(k.crash){k.v=k.v.map(x=>x*Math.max(0,1-dt*2)); k.w=k.w.map(x=>x*Math.max(0,1-dt*3)); k.p=k.p.map((x,i)=>x+k.v[i]*dt); const gh=T.height(k.p[0],k.p[2]); if(k.p[1]<gh+0.6)k.p[1]=gh+0.6; E.w+=(0-E.w)*dt; k.speed=Math.hypot(...k.v); k.vel=k.v; return;}
+ // controls move the surfaces at a finite rate
+ const rate=(x,t,r)=>x+Math.max(-r*dt,Math.min(r*dt,t-x));
+ k.de=rate(k.de,-c.pitch*0.42,2.2); k.da=rate(k.da,c.roll*0.3,2.5); k.dr=rate(k.dr,c.yaw*0.4,2.0); k.lever=Math.max(0,Math.min(1,k.lever));
+ // air data in standard axes (x fwd, y right, z down)
+ const vb=qrot(qconj(k.q),k.v), u=vb[0], vS=vb[2], wS=-vb[1], V=Math.max(0.1,Math.hypot(u,vS,wS));
+ const alt=k.p[1], rho=1.225*Math.pow(Math.max(0.2,1-2.2558e-5*alt),4.2559), qb=0.5*rho*V*V;
+ const a=Math.atan2(wS,Math.max(0.1,u)), b=Math.asin(Math.max(-1,Math.min(1,vS/V)));
+ const p=k.w[0], qS=k.w[2], r=-k.w[1], ph=p*P.b/(2*V), qh=qS*P.c/(2*V), rh=r*P.b/(2*V);
+ // lift with stall: linear part, then a smooth drop toward flat-plate lift
+ const as=P.amax, lin=P.CL0+P.CLa*a, CLmax=P.CL0+P.CLa*as, post=1.05*Math.sin(2*a);
+ const sb=Math.min(1,Math.max(0,(Math.abs(a)-as)/0.08)); let CL=Math.abs(a)<as?lin:(1-sb)*Math.sign(a)*CLmax+sb*post; k.stall=Math.abs(a)>as;
+ CL+=k.ctl.flaps?0.35:0;
+ const CD=P.CD0+(k.ctl.flaps?0.03:0)+CL*CL/(Math.PI*(P.b*P.b/P.S)*P.e)+(k.stall?0.6*Math.sin(Math.abs(a)):0);
+ const Lf=qb*P.S*CL, D=qb*P.S*CD, Y=qb*P.S*(P.Cyb*b);
+ let X=-D*Math.cos(a)+Lf*Math.sin(a), Z=-Lf*Math.cos(a)-D*Math.sin(a);
+ // moments (standard axes); a stalled wing drops one side
+ const Lm=qb*P.S*P.b*(P.Clb*b+P.Clp*ph+P.Clr*rh+P.Clda*k.da+(k.stall?0.04*Math.sin(k.t*1.3):0));
+ const Mm=qb*P.S*P.c*(P.Cm0+P.Cma*a+P.Cmq*qh+P.Cmde*k.de);
+ const Nm=qb*P.S*P.b*(P.Cnb*b+P.Cnr*rh+P.Cndr*k.dr-0.01*ph);
+ // engine and propeller: the governor holds rpm; power follows the lever and falls with air density
+ const rpmT=k.lever<0.05?e.idle:Math.max(e.idle,P.gov*(0.75+0.25*k.lever)); E.w+=((rpmT*Math.PI/30)-E.w)*Math.min(1,dt*2.5);
+ const Tq=engineTorque(E,k.lever,dt), sig=Math.min(1,rho/1.225/0.72);   // supercharger: full power up to its rated height
+ const Pw=Math.max(0,Tq*E.w)*sig, Aprop=Math.PI*P.prop*P.prop/4, Tstat=0.85*Math.pow(Pw,2/3)*Math.pow(2*rho*Aprop,1/3);
+ const thrust=Math.min(Tstat,0.82*Pw/Math.max(1,u)); X+=thrust; k.thrust=thrust; k.power=Pw;
+ // torque reaction and slipstream on the rudder at low speed
+ const Lm2=Lm-0.06*Math.min(Pw,3e6)/Math.max(30,E.w)*0, Nm2=Nm+(k.onGround?0:0);
+ // to world axes: forces (X, -Z, Y), moments (L, -N, M)
+ const Fb=[X,-Z,Y], Mb=[Lm2,-Nm2,Mm];
+ let F=qrot(k.q,Fb); F[1]-=k.m*g;
+ // landing gear: spring-damper contacts with rolling friction, brakes, tailwheel/nosewheel steering
+ let Mg=[0,0,0]; k.onGround=false; const wW=qrot(k.q,k.w);
+ P.gear.forEach((gp,i)=>{const wp=qrot(k.q,gp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]], gh=T.height(pt[0],pt[2]), pen=gh-pt[1];
+  if(pen<=0){k.gearF[i]=0;return;} k.onGround=true;
+  const cw=cross(wW,wp), vp=[k.v[0]+cw[0],k.v[1]+cw[1],k.v[2]+cw[2]];
+  const kk=k.m*g*12/(P.gear.length), Fn=Math.max(0,kk*pen-k.m*3.5*vp[1]); k.gearF[i]=Fn;
+  const fwd=qrot(k.q,[1,0,0]), fl=Math.hypot(fwd[0],fwd[2])||1, fx=[fwd[0]/fl,0,fwd[2]/fl], sd=[-fx[2],0,fx[0]];
+  const vf=vp[0]*fx[0]+vp[2]*fx[2], vs=vp[0]*sd[0]+vp[2]*sd[2], steerWheel=(P.tail&&i===2)||(!P.tail&&i===0);
+  const mu=0.8, brake=(!steerWheel&&c.brk>0.05)?c.brk*0.5:0.02, Ffwd=-Math.sign(vf)*Math.min(Math.abs(vf)*k.m*2,mu*Fn*brake);
+  const steerAng=steerWheel?-c.yaw*0.35*Math.max(0,1-Math.abs(vf)/30):0, Fside=-Math.max(-mu*Fn,Math.min(mu*Fn,(vs+vf*steerAng)*k.m*3/P.gear.length));
+  const Fw=[fx[0]*Ffwd+sd[0]*Fside,Fn,fx[2]*Ffwd+sd[2]*Fside]; F=F.map((x,j)=>x+Fw[j]);
+  const m=cross(wp,Fw); Mg=Mg.map((x,j)=>x+m[j]);
+  if(Fn>k.m*g*6)k.crash={msg:'Hit the ground too hard'};});
+ // a belly, wing or nose touching the ground
+ for(const bp of [[P.len*0.45,0,0],[0,-0.5,P.b/2],[0,-0.5,-P.b/2],[0,-1.1,0]]){const wp=qrot(k.q,bp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]]; if(pt[1]<T.height(pt[0],pt[2])-0.05&&Math.hypot(...k.v)>4)k.crash={msg:bp[0]>1?'Propeller strike':'Wing or belly hit the ground'};}
+ // integrate
+ k.v=k.v.map((x,i)=>x+F[i]/k.m*dt); k.p=k.p.map((x,i)=>x+k.v[i]*dt);
+ const Mw=[...Mb.map((x,i)=>x)]; const Mgb=qrot(qconj(k.q),Mg); const Mt=[Mw[0]+Mgb[0],Mw[1]+Mgb[1],Mw[2]+Mgb[2]];
+ const I=P.I, wv=k.w, Iw=[I[0]*wv[0],I[1]*wv[1],I[2]*wv[2]], gyro=cross(wv,Iw);
+ k.w=k.w.map((x,i)=>x+(Mt[i]-gyro[i])/I[i]*dt);
+ const wq=[0,k.w[0],k.w[1],k.w[2]], dq=qmul(k.q,wq); k.q=qn(k.q.map((x,i)=>x+0.5*dq[i]*dt));
+ k.alpha=a; k.beta=b; k.V=V; k.rho=rho; k.speed=u; k.vel=k.v; k.propA+=E.w*P.gearR*dt; k.rpm=E.w*30/Math.PI;}
+
+// ---- plane model: fuselage truss, wing spars and ribs, tail, moving control surfaces, engine and propeller, gear ----
+function plane3D(k){
+ const P=k.P, root=new THREE.Group(), body=new THREE.Group(); root.add(body);
+ const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:0.55,roughness:0.45},o||{}));
+ const alu=M(0xb9c0c7), dark=M(0x2a2e33), ctrl=M(0xe8a317,{metalness:0.3}), rubber=M(0x151617,{roughness:0.95,metalness:0});
+ const V3=(x,y,z)=>new THREE.Vector3(x,y,z), Y0=V3(0,1,0);
+ const T=(g,a,b,r,m)=>{const d=b.clone().sub(a), L=d.length(); if(L<1e-4)return; const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,8),m||alu); o.position.copy(a).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; g.add(o); return o;};
+ const L=P.len, xN=L*0.36, xT=xN-L, cs=P.c, hb=P.b/2;
+ // fuselage: four longerons with formers
+ const sec=f=>{const x=xN-f*L, w=0.48*Math.sin(Math.PI*Math.min(1,0.15+f)*0.95)*(f<0.1?0.8:1), hh=0.62*Math.sin(Math.PI*Math.min(1,0.12+f)*0.9); return [x,Math.max(0.12,w),Math.max(0.12,hh)];};
+ const N=14; let prev=null; for(let i=0;i<=N;i++){const [x,w,hh]=sec(i/N), pts=[V3(x,hh*0.9,-w),V3(x,hh*0.9,w),V3(x,-hh,w),V3(x,-hh,-w)];
+  for(let j=0;j<4;j++)T(body,pts[j],pts[(j+1)%4],0.012); if(prev){for(let j=0;j<4;j++)T(body,prev[j],pts[j],0.016); T(body,prev[0],pts[2],0.008);} prev=pts;}
+ // canopy hoop and windscreen frame
+ const xc=xN-L*0.38; T(body,V3(xc,0.5,-0.3),V3(xc-0.2,0.95,0),0.015); T(body,V3(xc-0.2,0.95,0),V3(xc,0.5,0.3),0.015); T(body,V3(xc-0.2,0.95,0),V3(xc-1.2,0.62,0),0.015);
+ // wing: main and rear spar with ribs; planform by type
+ const chordAt=s=>P.sweep==='ellipse'?cs*Math.sqrt(Math.max(0.04,1-s*s)):cs*(1-0.45*s), y0=-0.45;
+ for(const sd of [-1,1]){let pr=null; for(let i=0;i<=10;i++){const s=i/10, ch=chordAt(s), z=sd*(0.4+s*(hb-0.4)), le=0.25*cs-(P.sweep==='ellipse'?0.25*ch:0.05*s*cs), te=le-ch, yy=y0+s*0.35;
+   const a=V3(le,yy,z), b=V3(te,yy,z), sp=V3(le-0.27*ch,yy+0.06,z); T(body,a,b,0.01); T(body,sp,V3(le-0.27*ch,yy-0.06,z),0.01);
+   if(pr){T(body,pr[0],a,0.012); T(body,pr[2],sp,0.022); T(body,pr[1],b,0.01);} pr=[a,b,sp];}
+  // aileron: outer trailing edge, hinged
+  const ai=new THREE.Group(), z0=sd*(0.55*hb), z1=sd*(0.95*hb), ch0=chordAt(0.55), te0=0.25*cs-(P.sweep==='ellipse'?0.25*ch0:0.05*0.55*cs)-ch0;
+  ai.position.set(te0+0.28*ch0,y0+0.55*0.35,0); const box=new THREE.Mesh(new THREE.BoxGeometry(0.25*ch0,0.03,Math.abs(z1-z0)),ctrl); box.position.set(-0.13*ch0,0,(z0+z1)/2); ai.add(box); body.add(ai); (k._ail=k._ail||[]).push([ai,sd]);}
+ // tail: tailplane with elevator, fin with rudder
+ const xtp=xT+0.9, el=new THREE.Group(); el.position.set(xtp-0.55,0.1,0); body.add(el);
+ for(const sd of [-1,1]){T(body,V3(xtp,0.1,0),V3(xtp-0.15,0.12,sd*1.6),0.02); T(body,V3(xtp-0.55,0.1,0),V3(xtp-0.5,0.12,sd*1.55),0.015); T(body,V3(xtp-0.15,0.12,sd*1.6),V3(xtp-0.5,0.12,sd*1.55),0.012);
+  const eb=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.025,1.5),ctrl); eb.position.set(-0.22,0.01,sd*0.8); el.add(eb);}
+ const rud=new THREE.Group(); rud.position.set(xT+0.35,0.3,0); body.add(rud);
+ T(body,V3(xT+0.95,0.3,0),V3(xT+0.55,1.6,0),0.02); T(body,V3(xT+0.55,1.6,0),V3(xT+0.3,1.6,0),0.015); T(body,V3(xT+0.35,0.3,0),V3(xT+0.3,1.6,0),0.015);
+ const rb=new THREE.Mesh(new THREE.BoxGeometry(0.45,1.25,0.03),ctrl); rb.position.set(-0.22,0.62,0); rud.add(rb);
+ // engine on its bearers, crank along the fuselage, and the propeller
+ const EM=makeEngine3D(k.E.key); if(EM){EM.group.rotation.y=Math.PI/2; EM.group.position.set(xN-EM.len/2-0.35,0.05,0); if(P.engine==='cyclone'){EM.group.rotation.set(0,Math.PI/2,0);} body.add(EM.group); k.EM=EM;}
+ for(const sd of [-1,1]){T(body,V3(xN-0.2,-0.25,sd*0.3),V3(xN-L*0.25,-0.35,sd*0.45),0.02,dark); T(body,V3(xN-0.2,0.25,sd*0.3),V3(xN-L*0.25,0.35,sd*0.45),0.02,dark);}
+ const prop=new THREE.Group(); prop.position.set(xN+0.15,0.05,0); body.add(prop);
+ const nb=P.engine==='merlin'?3:3; for(let i=0;i<nb;i++){const bl=new THREE.Mesh(new THREE.BoxGeometry(0.06,P.prop/2,0.18),dark); bl.position.y=P.prop/4; const g=new THREE.Group(); g.rotation.x=i/nb*Math.PI*2; bl.rotation.y=0.35; g.add(bl); prop.add(g);}
+ const spin=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.45,16),M(0xe8251a)); spin.rotation.z=-Math.PI/2; spin.position.x=0.2; prop.add(spin);
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(P.prop/2,48),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:0.12,side:THREE.DoubleSide,depthWrite:false})); disc.rotation.y=Math.PI/2; prop.add(disc);
+ // landing gear legs and wheels
+ P.gear.forEach((gp,i)=>{const top=V3(gp[0],-0.35,gp[2]*0.6), w=V3(gp[0],gp[1]+0.3,gp[2]); T(body,top,w,0.04,dark);
+  const wh=new THREE.Mesh(new THREE.TorusGeometry(i===(P.tail?2:0)&&P.tail?0.1:0.24,i===(P.tail?2:0)&&P.tail?0.05:0.09,10,24),rubber); wh.position.copy(w); body.add(wh);});
+ function update(kk,dt){root.position.set(kk.p[0],kk.p[1],kk.p[2]); root.quaternion.set(kk.q[1],kk.q[2],kk.q[3],kk.q[0]);
+  prop.rotation.x=-kk.propA; disc.material.opacity=kk.rpm>600?0.14:0;
+  for(const [ai,sd] of k._ail)ai.rotation.z=-sd*kk.da; el.rotation.z=-kk.de; rud.rotation.y=kk.dr;
+  if(k.EM)k.EM.step(kk.E.w*dt);}
+ return {root,update};}
