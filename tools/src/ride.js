@@ -279,7 +279,12 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
   pc*=Math.min(1,Math.max(0,(aL-(k.alpha||0))/0.12))*Math.min(1,Math.max(0,(gL-(k.nz||1))/1.5));}
  const th=P.thr||[1,1,1]; k.de=rate(k.de,-pc*0.42*th[0],2.2); k.da=rate(k.da,c.roll*0.3*th[1],2.5); k.dr=rate(k.dr,c.yaw*0.4*th[2],2.0); k.lever=Math.max(0,Math.min(1,k.lever));
  // air data in standard axes (x fwd, y right, z down)
- const vb=qrot(qconj(k.q),k.v), uu=vb[0], vS=vb[2], wS=-vb[1], V=Math.max(0.1,Math.hypot(uu,vS,wS));
+ // wind: k.wind = {x, z (m/s at 10 m), gust (0..1)}. Mean wind follows a log profile over the ground (roughness 5 cm);
+ // gusts are first-order filtered noise (time constant 2 s horizontal, 1 s vertical) with a strength set by the gust factor. The air moves; the plane flies in it.
+ let va=k.v; if(k.wind&&(k.wind.x||k.wind.z)){const W=k.wind, agl=Math.max(0.5,k.p[1]-T.height(k.p[0],k.p[2])), f=Math.min(1.6,Math.max(0,Math.log(agl/0.05)/Math.log(10/0.05))), sp=Math.hypot(W.x,W.z), sg=sp*(0.08+0.22*(W.gust||0));
+  const gs=k.gs||(k.gs=[0,0,0]); for(let i=0;i<3;i++){const tau=i===1?1:2, s=i===1?sg*0.5*Math.min(1,agl/50+0.2):sg; let n=0; for(let j=0;j<4;j++)n+=Math.random(); n=(n-2)*1.732; gs[i]+=-gs[i]/tau*dt+s*Math.sqrt(2*dt/tau)*n;}
+  k.windNow=[W.x*f+gs[0],gs[1],W.z*f+gs[2]]; va=[k.v[0]-k.windNow[0],k.v[1]-k.windNow[1],k.v[2]-k.windNow[2]];}
+ const vb=qrot(qconj(k.q),va), uu=vb[0], vS=vb[2], wS=-vb[1], V=Math.max(0.1,Math.hypot(uu,vS,wS));
  const alt=k.p[1], A=JETLAB.isaAt(Math.max(0,alt)), rho=A.p/(287.05*A.T), qb=0.5*rho*V*V, M=V/A.a;
  const a=Math.atan2(wS,Math.max(0.1,uu)), b=Math.asin(Math.max(-1,Math.min(1,vS/V)));
  const p=k.w[0], qS=k.w[2], r=-k.w[1], ph=p*P.b/(2*V), qh=qS*P.c/(2*V), rh=r*P.b/(2*V);

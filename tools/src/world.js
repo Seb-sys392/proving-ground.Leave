@@ -6,7 +6,7 @@ if(opts.car)S.car=opts.car; const LIST=['gt3','vy','tt'].concat(opts.car&&!['gt3
 const MODE=opts.mode||'free', LOCK=MODE==='race';
 const KIND=opts.kind||'car', RLIST=KIND==='bike'?Object.keys(BIKES):KIND==='plane'?Object.keys(PLANES):null; let RKEY=RLIST?(RLIST.includes(opts.ride)?opts.ride:RLIST[0]):null, ride=null, ride3=null;
 if(KIND==='plane'&&!['runway','air','afb'].includes(S.spawn))S.spawn='runway'; if(MODE!=='free')S.spawn='circuit';
-const CHID=MODE==='challenge'?opts.challenge:null; if(CHID){S.spawn=({stagevy:'gravel',enduro:'gravel',drag400:'afb',jump:'jumps',wheelie:'afb',bikevmax:'afb',climb22:'afb'})[CHID]||(KIND==='plane'?'air':'afb');}
+const CHID=MODE==='challenge'?opts.challenge:null; if(CHID){S.spawn=({xwind:'air',stagevy:'gravel',enduro:'gravel',drag400:'afb',jump:'jumps',wheelie:'afb',bikevmax:'afb',climb22:'afb'})[CHID]||(KIND==='plane'?'air':'afb');}
 if(innerWidth<=760)S.side=false;   // small screens: the garage opens over the view only when asked
 const save=()=>{try{localStorage.setItem('provingground',JSON.stringify({...S,car:['gt3','vy','tt'].includes(S.car)?S.car:'gt3'}));}catch(e){} hooks.onSettings&&hooks.onSettings({...S});};
 const TODS=[{name:'midday',sun:[80,140,40],col:0xfff4e0,i:0.95,sky:0x9fb8cc,hemi:[0xdfefff,0x5a5040,0.75],exp:1.1},
@@ -148,7 +148,7 @@ function gridSpawn(g){const t=T.trk, k=t.kStart-Math.round((g+1)*16/t.ds), o=(g%
 function rideProxy(k){return {ride:k,kind:KIND,car:k.car,ctl:k.ctl,E:k.E,dt0:{engine:k.E.key},shocks:[],C:[],axles:[],events:[],
  get p(){return k.p}, get q(){return k.q}, get v(){return k.vel||[0,0,0]}, get t(){return k.t}, get speed(){return KIND==='bike'?k.v:k.speed}, get gear(){return k.gear}, get delta(){return k.delta||0}, get crash(){return k.crash}};}
 function spawnRide(where){if(car3&&R)R.scene.remove(car3.root);
- if(KIND==='plane'){const air=(where||S.spawn)==='air', sp=air?[-120,60,0.6]:((where||S.spawn)==='afb'&&T.SPAWN.afb?T.SPAWN.afb:T.SPAWN.runway); ride=createPlane(RKEY,T,[sp[0],0,sp[1]],sp[2],air); if(R){ride3=plane3D(ride);}}
+ if(KIND==='plane'){const air=(where||S.spawn)==='air', sp=air?[-120,60,0.6]:((where||S.spawn)==='afb'&&T.SPAWN.afb?T.SPAWN.afb:T.SPAWN.runway); ride=createPlane(RKEY,T,[sp[0],0,sp[1]],sp[2],air); ride.wind=windVec(); if(R){ride3=plane3D(ride);}}
  else{const sp=T.SPAWN[where||S.spawn]||T.SPAWN.circuit; ride=createBike(RKEY,T,[sp[0],0,sp[1]],sp[2]); ride.aw=S.tc!==false; if(R){ride3=bike3D(ride);}}
  veh=rideProxy(ride); if(R){car3={root:ride3.root,update:(v,dt)=>ride3.update(ride,dt)}; linearize(car3.root); R.scene.add(car3.root);}
  $('carName').textContent=ride.car.name.replace(/\s*\(.*\)/,''); $('carNote').textContent=(KIND==='plane'?PLANE_NOTE+` Rotate at about ${ride.P.vr} m/s (${Math.round(ride.P.vr/0.5144)} kn).`+(S.invPitch?' Pitch is swapped (W pulls up).':''):BIKE_NOTE); camSnap=true; sendCfg(); hooks.onSpawn&&hooks.onSpawn(RKEY);}
@@ -230,6 +230,11 @@ function buildGenWorld(sc0,patches,groundCol){const W=T.W, G={rotors:[],lights:[
    for(let q=0;q<n-1;q++)for(let c=0;c<3;c++){const a=base0+q*4+c, b=a+1, d=a+4, e=b+4; I.push(a,d,b,b,d,e);}}
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(Cc,3)); g.setIndex(I); g.computeVertexNormals();
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4})); m.receiveShadow=true; sc.add(m);}
+ // windsocks beside both runway thresholds: they swing to the wind and fill with its speed (full at 15 kn)
+ if(W.afb&&W.afb.r){const r=W.afb.r; G.socks=[]; for(const u of [-1450,1450]){const x=r.cx+u*r.c-110*r.s, z=r.cz+u*r.s+110*r.c, y=T.height(x,z);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,6,8),new THREE.MeshLambertMaterial({color:0xdddddd})); pole.position.set(x,y+3,z); sc.add(pole);
+  const piv=new THREE.Group(); piv.position.set(x,y+5.8,z); sc.add(piv); const sock=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.18,3.2,12,4,true).rotateZ(Math.PI/2).translate(1.6,0,0),new THREE.MeshLambertMaterial({color:0xff6a1a,side:THREE.DoubleSide}));
+  piv.add(sock); G.socks.push(piv);}}
  // paved areas (runway, taxiways, apron, forecourts)
  for(const r of W.paved){const g=new THREE.PlaneGeometry(r.hu*2,r.hv*2); g.rotateX(-Math.PI/2); const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x3b3e42,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
   m.position.set(r.cx,T.height(r.cx,r.cz)+0.05,r.cz); m.rotation.y=-r.a; m.receiveShadow=true; sc.add(m);}
@@ -256,7 +261,7 @@ function buildGenWorld(sc0,patches,groundCol){const W=T.W, G={rotors:[],lights:[
  for(const pk of W.parked){const k=createPlane('f104',T,[pk.x,0,pk.z],pk.yaw,false); const o=plane3D(k); o.update(k,0); sc.add(o.root);}
  linearize(sc);
  buildTraffic(sc0);
- sc.updateMatrixWorld(true); sc.traverse(o=>{o.matrixAutoUpdate=false;}); for(const r of G.rotors){r.rot.matrixAutoUpdate=true; r.rot.traverse(o=>o.matrixAutoUpdate=true);}}   // static scenery: no per-frame matrix work
+ sc.updateMatrixWorld(true); sc.traverse(o=>{o.matrixAutoUpdate=false;}); for(const r of G.rotors){r.rot.matrixAutoUpdate=true; r.rot.traverse(o=>o.matrixAutoUpdate=true);} for(const p of G.socks||[])p.traverse(o=>o.matrixAutoUpdate=true);}   // static scenery: no per-frame matrix work
 // ---------- traffic: cars that drive the sealed roads between towns, keep left, slow for corners and stop for you ----------
 var TRAF;   // var without a value: buildGenWorld runs before this line
 function buildTraffic(sc){const W=T.W, pool=W.roads.filter(r=>r.pts.length>3).map(r=>{const L=[0]; for(let q=1;q<r.pts.length;q++)L.push(L[q-1]+Math.hypot(r.pts[q][0]-r.pts[q-1][0],r.pts[q][1]-r.pts[q-1][1])); return {r,L,tot:L[L.length-1],wt:L[L.length-1]*(r.street?2.5:r.surf===1?1:0.25)};}).filter(o=>o.tot>60); if(!pool.length)return;
@@ -309,7 +314,8 @@ function fxTick(dt){if(!FX)return; for(let i=FX.list.length-1;i>=0;i--){const f=
  for(let j=0;j<3;j++)f.o[j]+=f.v[j]*dt; f.s.position.set(FX.base[0]+f.o[0],FX.base[1]+f.o[1],FX.base[2]+f.o[2]); f.s.scale.setScalar(f.size*(1+f.grow*0.15*Math.sqrt(u))); f.s.material.opacity=f.a0*Math.min(1,u*8)*(1-u);}}
 var lastCrash=null;
 function crashWatch(){const c=veh&&veh.crash; if(c&&FX)FX.base=veh.p.slice(); if(c&&!lastCrash){if(FX)FX.base=veh.p.slice(); fxBurst(veh.p,KIND==='plane'&&ride&&ride.m>50?'plane':'dust'); if(AU)AU.post({type:'boom',big:KIND==='plane'&&ride&&ride.m>1000});} lastCrash=c||null;}
-function genTick(t){if(!GEN)return; for(const r of GEN.rotors)r.rot.rotation.x=-(r.ph+t*r.w); const on=(t%1.6)<0.8; for(const l of GEN.lights)l.visible=on;}
+function genTick(t){if(!GEN)return;
+ if(GEN.socks){const w=(ride&&ride.wind)||windVec(), sp=Math.hypot(w.x,w.z)+(ride&&ride.gs?Math.hypot(ride.gs[0],ride.gs[2])*0.5:0), fill=Math.min(1,sp/7.7); for(const s of GEN.socks){s.rotation.set(0,sp>0.2?-Math.atan2(w.z,w.x):s.rotation.y,-(1-fill)*1.35+Math.sin(t*3.1+s.position.x)*0.04*fill,'YXZ');}} for(const r of GEN.rotors)r.rot.rotation.x=-(r.ph+t*r.w); const on=(t%1.6)<0.8; for(const l of GEN.lights)l.visible=on;}
 // place names, a world map (M) and a new world (N)
 let placeNow=null, placeT=0, mapOn=false; const toast=document.createElement('div'); toast.style.cssText='position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:rgba(10,14,20,.72);color:#fff;font:600 18px Inter,system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .5s;text-align:center;z-index:5';
 const wmapC=document.createElement('canvas'); wmapC.width=560; wmapC.height=560; wmapC.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,86vw);height:auto;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.4);display:none;z-index:6;background:#20262c';
@@ -433,6 +439,8 @@ const CHDEF={
   init(){chStageInit();}, tick(c,dt){chStage(c,dt,true);}},
  gates:{title:'Low-level gates',goal:'Hornet at 150 m and 400 kn. Fly through the 12 gates in order as fast as you can. A missed gate adds 10 s. The next gate is orange.',
   init(){chGatesInit();}, tick(c,dt){chGates(c,dt);}},
+ xwind:{title:'Crosswind landing',goal:'Airliner on a 6 km final with 20 kn of crosswind from the left, gusting. Crab into the wind, kick it straight just before touchdown, keep the upwind wing down. Score out of 1000.',
+  init(){const r=AFB(); if(r){const spd=10.3; WIND_FIX={x:-r.s*spd,z:r.c*spd,gust:0.7,from:Math.atan2(r.s,r.c),spd}; ride.wind=windVec();} chApproach(6000,320,72,0.42,true); ride.q=qmul(qax([0,1,0],Math.asin(10.3/72)),ride.q);}, tick(c,dt){chLanding(c,dt,{target:300,sink:3});}},
  mach2:{title:'Mach 2 dash',goal:'Starfighter at 9,000 m and Mach 0.8. Reach Mach 2.0 as fast as you can (X lights the afterburner).',
   init(){ride.p=[ride.p[0],9000,ride.p[2]]; const f=qrot(ride.q,[1,0,0]); ride.v=f.map(q=>q*240); ride.lever=1; ride.jet.S.n=0.97;},
   tick(c,dt){c.st='run'; c.t+=dt; c.line=`Mach ${ride.M.toFixed(2)} · ${c.t.toFixed(1)} s · ${Math.round(ride.p[1])} m`; if(ride.crash)return chFail(c,ride.crash.msg); if(ride.M>=2)chDone(c,c.t,`${c.t.toFixed(1)} s`); if(c.t>600)chFail(c,'Out of time');}}};
@@ -509,6 +517,13 @@ const keyHTML=k=>KEYS[k].map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
 {const side=$('side'); const card=side&&[...side.querySelectorAll('.card')][1]; if(card&&R){const b=document.createElement('button'); b.className='btn'; const sync=()=>{b.textContent=S.gfx==='low'?'Graphics: low':'Graphics: high';}; sync();
   b.onclick=()=>{S.gfx=S.gfx==='low'?'high':'low'; save(); sync(); R.ren.setPixelRatio(S.gfx==='low'?1:Math.min(2,devicePixelRatio||1)); R.ren.shadowMap.enabled=S.gfx!=='low'; R.sun.castShadow=S.gfx!=='low'; R.scene.traverse(o=>{if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material]; for(const m of ms)m.needsUpdate=true;}}); const r=R.ren.domElement; R.ren.setSize(r.clientWidth,r.clientHeight,false);};
   const row=document.createElement('div'); row.className='row'; row.appendChild(b); card.appendChild(row);}}
+// wind for the aircraft: calm, light or strong and gusty. Direction comes from the world seed (a crosswind challenge sets its own).
+const WINDS=[['calm',0,0],['light',4,0.3],['strong',10,0.8]]; if(!(S.wind>=0&&S.wind<WINDS.length))S.wind=1;
+const WDIR=((SEED*137.508)%360)*Math.PI/180;   // the direction the wind blows FROM, clockwise from north (−z)
+let WIND_FIX=null;
+function windVec(){if(WIND_FIX)return WIND_FIX; const w=WINDS[MODE==='challenge'?0:S.wind]; return {x:-Math.sin(WDIR)*w[1],z:Math.cos(WDIR)*w[1],gust:w[2],from:WDIR,spd:w[1]};}
+{const side=$('side'); const card=side&&[...side.querySelectorAll('.card')][1]; if(card&&KIND==='plane'&&MODE!=='challenge'){const b=document.createElement('button'); b.className='btn'; const sync=()=>{b.textContent='Wind: '+WINDS[S.wind][0];}; sync();
+  b.onclick=()=>{S.wind=(S.wind+1)%WINDS.length; save(); sync(); if(ride)ride.wind=windVec();}; const row=document.createElement('div'); row.className='row'; row.appendChild(b); card.appendChild(row);}}
 // time of day: sun direction and colour, sky and fog, ambient light (O cycles it)
 {const side=$('side'); const card=side&&[...side.querySelectorAll('.card')][1]; if(card&&R){const b=document.createElement('button'); b.className='btn'; const sync=()=>{b.textContent='Time: '+TODS[S.tod].name;}; sync();
   b.onclick=()=>{S.tod=(S.tod+1)%TODS.length; save(); applyTOD(); sync();}; const row=document.createElement('div'); row.className='row'; row.appendChild(b); card.appendChild(row); window.__todSync=sync;}}
@@ -614,8 +629,8 @@ function rideHud(){const k=ride, e=k.E.e, rpm=k.E.w*30/Math.PI; const su=$('spdU
   $('lamps').innerHTML=`<span class="lamp">Lean ${Math.round(Math.abs(k.phi)*57.3)}°</span><span class="lamp ${k.th>0.05||k.th<-0.03?'on':''}">${k.th<-0.03?'Stoppie':'Wheelie'} ${Math.round(Math.abs(k.th)*57.3)}°</span>`;
   $('surf').textContent=`Steering ${k.delta>=0?'right':'left'} ${(Math.abs(k.delta)*57.3).toFixed(1)}° ${Math.sign(k.delta)!==Math.sign(k.tgtLean-k.phi)&&Math.abs(k.tgtLean-k.phi)>0.05?'(countersteer)':''} · grip used ${Math.round(Math.min(1.5,k.muUse)*100)}%`;}
  else { const kn=k.V/0.5144; $('spd').textContent=Math.round(kn); $('gear').textContent=Math.round(k.lever*100); if(k.jet){const J=k.jet.S; $('rpmT').textContent=`N ${(J.n*100).toFixed(0)} % · EGT ${Math.round(J.p?J.p.egt:0)} °C`;}
-  $('lamps').innerHTML=`<span class="lamp ${k.stall&&k.V>15?'on':''}">${k.stall&&k.V>15?'STALL':'AoA '+(k.alpha*57.3).toFixed(0)+'°'}</span><span class="lamp">${k.ctl.flaps?'Flaps':'Clean'}</span><span class="lamp ${k.gearOver?'on':''}">${k.gearPos>0.98?'Gear down':k.gearPos<0.02?'Gear up':'Gear moving'}</span><span class="lamp">${k.onGround?'On ground':'Airborne'}</span>${k.P.tvc?`<span class="lamp ${(k.tvcOn||(k.tvcOn!==false&&k.P.tvc.on))?'on':''}">TVC ${Math.round(Math.abs(k.tvP||0)*57.3)}°</span>`:''}${k.P.fbw&&k.fbw===false?'<span class="lamp on">FBW limiter off</span>':''}${k.jet?`<span class="lamp">Mach ${k.M.toFixed(2)}</span>`+(k.jet.e.ab?`<span class="lamp ${k.jet.S.ab>0.05?'on':''}">${k.jet.S.ab>0.05?'Reheat':'Dry'}</span>`:''):''}`;
-  const vs=k.v[1]; $('surf').textContent=`Altitude ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m AGL · climb ${vs>=0?'+':''}${vs.toFixed(1)} m/s · `+(k.jet?`thrust ${k.thrust>2000?(k.thrust/1000).toFixed(1)+' kN':Math.round(k.thrust)+' N'}${k.jet.S.msg?' · '+k.jet.S.msg:''}`:`${Math.round(k.power/1000)} kW · thrust ${(k.thrust/1000).toFixed(1)} kN`);}
+  $('lamps').innerHTML=`<span class="lamp ${k.stall&&k.V>15?'on':''}">${k.stall&&k.V>15?'STALL':k.V<15?'AoA —':'AoA '+(k.alpha*57.3).toFixed(0)+'°'}</span><span class="lamp">${k.ctl.flaps?'Flaps':'Clean'}</span><span class="lamp ${k.gearOver?'on':''}">${k.gearPos>0.98?'Gear down':k.gearPos<0.02?'Gear up':'Gear moving'}</span><span class="lamp">${k.onGround?'On ground':'Airborne'}</span>${k.P.tvc?`<span class="lamp ${(k.tvcOn||(k.tvcOn!==false&&k.P.tvc.on))?'on':''}">TVC ${Math.round(Math.abs(k.tvP||0)*57.3)}°</span>`:''}${k.P.fbw&&k.fbw===false?'<span class="lamp on">FBW limiter off</span>':''}${k.jet?`<span class="lamp">Mach ${k.M.toFixed(2)}</span>`+(k.jet.e.ab?`<span class="lamp ${k.jet.S.ab>0.05?'on':''}">${k.jet.S.ab>0.05?'Reheat':'Dry'}</span>`:''):''}`;
+  const vs=k.v[1], wd=k.wind&&k.wind.spd?` · wind ${String(Math.round(k.wind.from*57.3+360)%360).padStart(3,'0')}° ${Math.round(k.wind.spd/0.5144)} kn`:''; $('surf').textContent=`Altitude ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m AGL · climb ${vs>=0?'+':''}${vs.toFixed(1)} m/s${wd} · `+(k.jet?`thrust ${k.thrust>2000?(k.thrust/1000).toFixed(1)+' kN':Math.round(k.thrust)+' N'}${k.jet.S.msg?' · '+k.jet.S.msg:''}`:`${Math.round(k.power/1000)} kW · thrust ${(k.thrust/1000).toFixed(1)} kN`);}
  $('msg').innerHTML=k.crash?`${k.crash.msg}<small>Press R (or B on a gamepad) to recover</small>`:'';}
 function drawRide(){const [x,W,H]=prep(gripC); const s=W/260; x.scale(s,s); const k=ride; x.textAlign='center'; x.fillStyle='#fff'; x.font='600 12px Inter,sans-serif';
  if(KIND==='bike'){const cx=130,cy=120,r=80, lean=k.phi, max=Math.min(k.B.maxLean,Math.atan(k.B.mu));

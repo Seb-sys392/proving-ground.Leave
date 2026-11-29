@@ -6,7 +6,7 @@ Drive, ride, fly, race and learn engineering on real physics, in the browser.
   - **Drive** – Porsche 911 GT3, Holden VY Berlina wagon, Trophy Truck, plus garage builds.
   - **Ride** – six motorcycles on engine-lab engines; lean balance with a countersteering rider, friction-circle grip, wheelies and stoppies about the axles.
   - **Fly** – retractable gear (G) on every aircraft; Spitfire, radial trainer, RC jet (JetCat P100), Starfighter (J79), Hornet (2 × F404) and Raptor (2 × F119) with fly-by-wire and thrust vectoring, and a twin-jet airliner. Jet engines run the engine lab's gas-turbine model; pilots grey out and can G-LOC; loud cockpit warnings.
-- **Challenges** (`/challenges`) – quarter mile, desert jump, gravel stage, enduro stage, longest wheelie, runway top speed, Spitfire and airliner landings, low-level gates, time to 10,000 m, Mach 2 dash; personal bests and an online board.
+- **Challenges** (`/challenges`) – quarter mile, desert jump, gravel stage, enduro stage, longest wheelie, runway top speed, Spitfire, airliner and crosswind landings, low-level gates, time to 10,000 m, Mach 2 dash; personal bests and an online board.
 - **Garage** – rebuild an engine, write its fuel and ignition maps, set gearing and suspension, run it on the dyno, then drive it.
 - **Race** – time trials with lap timing, splits, track limits, personal-best ghosts and a leaderboard; live multiplayer rooms over Supabase Realtime.
 - **Learn** – six modules (engines, suspension and dampers, tyres and dynamics, structures, motorcycles, flight) with interactive widgets and quizzes. Progress is saved per account.
