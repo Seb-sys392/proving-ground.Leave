@@ -30,7 +30,7 @@ function createVehicle(key,terrain,pos,yaw,opts){
   I:[0.14*ms*Math.pow((car.tf+car.tr)/2,2), 0.25*car.m*car.wb*car.wb, 0.2*car.m*car.wb*car.wb],
   p:[pos[0],0,pos[2]], v:[0,0,0], q:qyaw(yaw||0), w:[0,0,0], t:0, gear:1, shiftT:0, clutch:1, ctl:{thr:0,brk:0,steer:0,hand:0,clutch:0,up:0,dn:0},
   delta:0, abs:opts.abs!==false, tc:opts.tc!==false, tcF:1, lastUp:-9, auto:dt0.auto!==false||opts.auto, events:[], crash:null, rims:0, ax:0, ay:0, speed:0, slip:0, rolled:0, steerWeight:1, revT:0};
- veh.hull=hullPoints(car,xs);
+ veh.hull=hullPoints(car,xs); veh.hull0=veh.hull.map(b=>b.slice()); veh.impacts=[];
  // set on the ground at static ride height
  const h=terrain.height(pos[0],pos[2]); veh.p[1]=h+car.h+0.02;
  return veh;
@@ -95,7 +95,7 @@ function vehicleStep(veh,dt){
   // wheel centre and its velocity
   const W=vadd(A,vmul(ey,c.s)), vW=vadd(vA,vmul(ey,c.ud)); c.W=W;
   // terrain: rigid tyre arc riding over the ground ahead and behind (envelope), contact normal
-  const steer=c.a===0?veh.delta:0, hd=vnorm(vadd(vmul(ex,Math.cos(steer)),vmul(ez,Math.sin(steer)))), hx=[hd[0],0,hd[2]], hl=vlen(hx)||1;
+  const steer=(c.a===0?veh.delta:0)+(c.toe||0), hd=vnorm(vadd(vmul(ex,Math.cos(steer)),vmul(ez,Math.sin(steer)))), hx=[hd[0],0,hd[2]], hl=vlen(hx)||1;
   let gm=-1e9; for(const f of [-0.45,-0.25,-0.1,0,0.1,0.25,0.45]){const xi=f*car.rt, gx=W[0]+hx[0]/hl*xi, gz=W[2]+hx[2]/hl*xi, gy=T.height(gx,gz)-(car.rt-Math.sqrt(car.rt*car.rt-xi*xi)); if(gy>gm)gm=gy;}
   const n=T.normal(W[0],W[2]); c.n=n; c.surf=T.surface(W[0],W[2]);
   const d=(gm+car.rt-W[1])*n[1]; const dd=(d-c.dPrev)/dt; c.dPrev=d; c.d=d;
@@ -142,10 +142,13 @@ function vehicleStep(veh,dt){
  }
 
  // ---- body against the ground and the trees: penalty springs with Coulomb friction; hard hits do damage ----
+ // impacts for the soft body: where (body frame), which way the structure is pushed (body frame) and how fast it closed
+ const hitRec=(b,n,vn,key)=>{if(vn>-2.2)return; const tk=key==null?b:veh, tn='_t'+(key==null?'':key); if(veh.t-(tk[tn]||-9)<0.3)return; tk[tn]=veh.t;
+  veh.impacts.push({b:b.slice(),n:qrot(qconj(veh.q),n),v:-vn,t:veh.t}); if(veh.impacts.length>48)veh.impacts.shift();};
  {const kB=car.m*G/0.025, cB=2*0.5*Math.sqrt(kB*car.m/4), mu=0.55; let scr=0;
   for(const b of veh.hull){const P=bodyPt(veh,b), h=T.height(P[0],P[2]), pen=h-P[1]; if(pen<=0)continue; const n=T.normal(P[0],P[2]), vP=ptVel(veh,b), vn=vdot(vP,n);
    const Fn=Math.max(0,kB*pen*n[1]-cB*vn); const vt=vsub(vP,vmul(n,vn)), vtl=vlen(vt); let Fc=vmul(n,Fn); if(vtl>0.01)Fc=vadd(Fc,vmul(vt,-mu*Fn/Math.max(vtl,0.4)));
-   addF(Fc,P); if(vtl>1.5)scr=Math.max(scr,vtl);
+   addF(Fc,P); if(vtl>1.5)scr=Math.max(scr,vtl); hitRec(b,n,vn);
    if(vn<-2.5&&veh.t-(veh.tHit||0)>0.15){veh.tHit=veh.t;veh.events.push({t:veh.t,k:'crash',c:-1,a:Math.min(2,-vn/5)}); if(vn<-7&&!veh.crash)veh.crash={c:0,msg:b[1]>0.3?'the roof hit the ground':'the body hit the ground hard'};}}
   if(scr>0&&veh.t-(veh.tScr||0)>0.06){veh.tScr=veh.t;veh.events.push({t:veh.t,k:'scrape',c:-1,a:Math.min(1.5,scr/8)});}
   // trees: vertical trunks against the body's footprint (a rectangle in the body frame) and the wheels
@@ -155,19 +158,19 @@ function vehicleStep(veh,dt){
     const px=hL+r-Math.abs(lx), pz=hW+r-Math.abs(lz); if(px<=0||pz<=0)continue;
     const nb=px<pz?[Math.sign(lx),0,0]:[0,0,Math.sign(lz)], pen=Math.min(px,pz), cb=px<pz?[xc+Math.sign(lx)*hL,0,lz]:[lx+xc,0,Math.sign(lz)*hW];
     const n=qrot(veh.q,nb).map(v=>-v); n[1]=0; const nl=Math.hypot(n[0],n[2])||1; n[0]/=nl; n[2]/=nl;   // push the body away from the trunk
-    const P=bodyPt(veh,cb), vP=ptVel(veh,cb), vn=vdot(vP,n), F=Math.max(0,8*kB*pen-3*cB*vn); addF(vmul(n,F),P);
+    const P=bodyPt(veh,cb), vP=ptVel(veh,cb), vn=vdot(vP,n), F=Math.max(0,8*kB*pen-3*cB*vn); addF(vmul(n,F),P); hitRec(cb,n,vn,'tree');
     if(vn<-2&&veh.t-(veh.tHit||0)>0.2){veh.tHit=veh.t;veh.events.push({t:veh.t,k:'crash',c:-1,a:Math.min(2,-vn/4)}); if(vn<-5&&!veh.crash)veh.crash={c:0,msg:`hit a tree at ${Math.round(-vn*3.6)} km/h`};}}}}
  // buildings and structures: box footprints. Body corners inside a box are pushed out through the nearest face; box corners inside the body footprint too.
   const obs=T.obstNear?T.obstNear(veh.p[0],veh.p[2]):null;
-  if(obs&&obs.length){const hL=(car.len||car.wb+1.5)/2, hW=(Math.max(car.tf,car.tr)+0.3)/2, xc=(veh.hull[0][0]+veh.hull[2][0])/2, qi=qconj(veh.q);
+  if(obs&&obs.length){const kB=car.m*G/0.025, cB=2*0.5*Math.sqrt(kB*car.m/4), hL=(car.len||car.wb+1.5)/2, hW=(Math.max(car.tf,car.tr)+0.3)/2, xc=(veh.hull[0][0]+veh.hull[2][0])/2, qi=qconj(veh.q);
    for(const o of obs){if(veh.p[1]>o.ytop+2||veh.p[1]<o.y0-4)continue;
     for(const b of veh.hull){const P=bodyPt(veh,b); if(P[1]>o.ytop||P[1]<o.y0-0.5)continue; const dx=P[0]-o.cx, dz=P[2]-o.cz, lu=dx*o.c+dz*o.s, lv=-dx*o.s+dz*o.c, pu=o.hu-Math.abs(lu), pv=o.hv-Math.abs(lv); if(pu<=0||pv<=0)continue;
-     const n=pu<pv?[Math.sign(lu)*o.c,0,Math.sign(lu)*o.s]:[-Math.sign(lv)*o.s,0,Math.sign(lv)*o.c], pen=Math.min(pu,pv,0.5), vP=ptVel(veh,b), vn=vdot(vP,n), F=Math.max(0,8*kB*pen-3*cB*vn); addF(vmul(n,F),P);
+     const n=pu<pv?[Math.sign(lu)*o.c,0,Math.sign(lu)*o.s]:[-Math.sign(lv)*o.s,0,Math.sign(lv)*o.c], pen=Math.min(pu,pv,0.5), vP=ptVel(veh,b), vn=vdot(vP,n), F=Math.max(0,8*kB*pen-3*cB*vn); addF(vmul(n,F),P); hitRec(b,n,vn);
      if(vn<-2&&veh.t-(veh.tHit||0)>0.2){veh.tHit=veh.t;veh.events.push({t:veh.t,k:'crash',c:-1,a:Math.min(2,-vn/4)}); if(vn<-5&&!veh.crash)veh.crash={c:0,msg:`hit a building at ${Math.round(-vn*3.6)} km/h`};}}
     for(const [su,sv] of [[1,1],[1,-1],[-1,1],[-1,-1]]){const wx=o.cx+su*o.hu*o.c-sv*o.hv*o.s, wz=o.cz+su*o.hu*o.s+sv*o.hv*o.c, rel=qrot(qi,vsub([wx,veh.p[1],wz],veh.p)), lx=rel[0]-xc, lz=rel[2];
      const px=hL-Math.abs(lx), pz=hW-Math.abs(lz); if(px<=0||pz<=0)continue;
      const nb=px<pz?[Math.sign(lx),0,0]:[0,0,Math.sign(lz)], pen=Math.min(px,pz,0.5), cb=px<pz?[xc+Math.sign(lx)*hL,0,lz]:[lx+xc,0,Math.sign(lz)*hW];
-     const n=qrot(veh.q,nb).map(q=>-q); n[1]=0; const nl=Math.hypot(n[0],n[2])||1; n[0]/=nl; n[2]/=nl; const P=bodyPt(veh,cb), vP=ptVel(veh,cb), vn=vdot(vP,n), F=Math.max(0,8*kB*pen-3*cB*vn); addF(vmul(n,F),P);}}}
+     const n=qrot(veh.q,nb).map(q=>-q); n[1]=0; const nl=Math.hypot(n[0],n[2])||1; n[0]/=nl; n[2]/=nl; const P=bodyPt(veh,cb), vP=ptVel(veh,cb), vn=vdot(vP,n), F=Math.max(0,8*kB*pen-3*cB*vn); addF(vmul(n,F),P); hitRec(cb,n,vn,'box');}}}
  // ---- unsprung motion along the body's up axis (absolute velocity, so the body's own motion is accounted for) ----
  const gU=-G*ey[1];
  for(let a=0;a<2;a++){const A=veh.axles[a], c0=C[2*a], c1=C[2*a+1];
@@ -202,7 +205,8 @@ function shift(veh,d){const n=veh.dt0.gears.length; if(veh.gear===-1){if(d>0){ve
 // put the vehicle back on its wheels at a place, settled at rest
 function placeVehicle(veh,pos,yaw){const T=veh.terrain, car=veh.car; veh.q=qyaw(yaw); veh.v=[0,0,0]; veh.w=[0,0,0];
  veh.p=[pos[0],T.height(pos[0],pos[2])+car.h+0.03,pos[2]]; veh.crash=null; veh.rolled=0; veh.gear=1; veh.delta=0;
- for(const c of veh.C){c.s=0;c.ud=0;c.Vw=0;c.w=0;c.kd=0;c.ad=0;c.dmg=0;c.flat=false;c.kt=c.kt0;c.dRim=(car.sw||0.1)*0.85;c.dPrev=0;c.sh.T=30;c.sh.tubes.forEach(t=>{t.Q=0;t.y=0;t.yd=0;});}
+ if(veh.hull0){veh.hull=veh.hull0.map(b=>b.slice()); veh.impacts=[]; veh.softReset=true;}   // recovering repairs the body
+ for(const c of veh.C){c.s=0;c.ud=0;c.Vw=0;c.w=0;c.kd=0;c.ad=0;c.dmg=0;c.toe=0;c.flat=false;c.kt=c.kt0;c.dRim=(car.sw||0.1)*0.85;c.dPrev=0;c.sh.T=30;c.sh.tubes.forEach(t=>{t.Q=0;t.y=0;t.yd=0;});}
  for(const A of veh.axles){A.z=0;A.Vz=0;A.p=0;A.wp=0;}
  for(const sh of veh.shocks){sh.pvC={...sh.pvC0};sh.pvR={...sh.pvR0};}
  const k=veh.ctl; const s=[k.thr,k.brk]; k.thr=0;k.brk=1; for(let i=0;i<6000;i++)vehicleStep(veh,1/4000); k.thr=s[0];k.brk=s[1]; veh.gear=1; veh.revT=0; veh.tcF=1;

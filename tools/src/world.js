@@ -158,7 +158,7 @@ const BIKE_NOTE='A/D lean, W throttle, S brakes, Space rear brake, E/Q shift. Wa
 const PLANE_NOTE='Fighters: T thrust vectoring, L fly-by-wire limiter. M shows the world map. K sets the jet warnings (loud, normal, off). Shift / Ctrl throttle, W/S or arrows pitch (S pulls up; I swaps it), A/D roll, Q/E rudder, F flaps, G gear, B brakes, X afterburner (jets with reheat). Lift off near the rotate speed shown here.';
 function spawn(where){if(KIND!=='car')return spawnRide(where); const sp=MODE==='challenge'?T.SPAWN[S.spawn]:MODE!=='free'?gridSpawn(opts.grid||0):T.SPAWN[where||S.spawn]; if(car3&&R)R.scene.remove(car3.root);
  veh=createVehicle(S.car,T,[sp[0],0,sp[1]],sp[2],{abs:S.abs,tc:S.tc}); veh.auto=S.auto; placeVehicle(veh,[sp[0],0,sp[1]],sp[2]);
- if(R){car3=makeCar3D(CARS[S.car],veh,{see:S.see}); linearize(car3.root); R.scene.add(car3.root);}
+ if(R){car3=makeCar3D(CARS[S.car],veh,{see:S.see}); linearize(car3.root); R.scene.add(car3.root); softInit();}
  $('carName').textContent=CARS[S.car].name.replace(/\s*\(.*\)/,''); $('carNote').textContent=NOTES[S.car]||opts.note||''; camSnap=true; sendCfg(); resetLog(); lapReset(); hooks.onSpawn&&hooks.onSpawn(S.car);}
 function recover(){if(!veh)return; if(CHID){chReset(); return;} if(ride){if(KIND==='bike'){Object.assign(ride,{crash:null,phi:0,dphi:0,th:0,dth:0,v:0,delta:0,air:false}); ride.y=T.height(ride.x,ride.z);} else {const p=ride.p.slice(); spawnRide('air'); ride.p=[p[0],Math.max(p[1],T.height(p[0],p[2])+400),p[2]];} camSnap=true; return;} const e=qrot(veh.q,[1,0,0]); placeVehicle(veh,[veh.p[0],0,veh.p[2]],Math.atan2(-e[2],e[0])); camSnap=true;}
 // ---------- controls ----------
@@ -358,6 +358,71 @@ function nightApply(){const d=R&&isDark(); if(NIGHT)for(const p of NIGHT)p.visib
 function headTick(){if(!R||!veh)return; if(!HEAD){HEAD=new THREE.SpotLight(0xfff1d8,0,160,0.42,0.55,1.5); HEAD.castShadow=false; R.scene.add(HEAD); R.scene.add(HEAD.target); nightApply();}
  if(!HEAD.intensity)return; const L=KIND==='plane'?[ride.P.len*0.4,-0.4*ride.u,0]:KIND==='bike'?[0.95,0.95,0]:[veh.car.len*0.48,0.1,0], A=KIND==='plane'?[120,-10,0]:[40,-3,0];
  const a=qrot(veh.q,L), b=qrot(veh.q,[L[0]+A[0],L[1]+A[1],L[2]+A[2]]); HEAD.position.set(veh.p[0]+a[0],veh.p[1]+a[1],veh.p[2]+a[2]); HEAD.target.position.set(veh.p[0]+b[0],veh.p[1]+b[1],veh.p[2]+b[2]); HEAD.target.updateMatrixWorld();}
+// ---------- soft body: the car's frame is a node-and-beam structure that dents, buckles and stays bent ----------
+// Nodes sit at every member end, where a member meets another part-way along it, and every 0.4 m along each member. Beams join
+// neighbouring nodes along a member, and every second node (that resists bending). The structure is solved with position-based
+// dynamics at 240 Hz in the body frame (the rigid body still carries the car through the world):
+//  - an impact (from the vehicle model's contacts) closing faster than 2.5 m/s pushes the struck nodes in by about
+//    0.042 m per m/s above that (a 56 km/h frontal hit crushes about 0.55 m, close to crash-test values), falling off over 0.3-0.8 m
+//  - beams yield past 2 % strain and nodes past 15 mm from their shape, so the dent stays; the floor of the cell is much stiffer
+//  - the dented shape feeds back: the body contact points move with it, and a bent suspension mount puts toe on that wheel
+//    (and past 20 cm the arm counts as bent). Recover (R) repairs the car.
+var SB=null;
+function softInit(){SB=null; if(!R||!car3||KIND!=='car')return; const F=car3.root.children.find(o=>o.members); if(!F||!F.members.length)return;
+ const P=[], key=new Map(), q=v=>Math.round(v.x/0.02)+','+Math.round(v.y/0.02)+','+Math.round(v.z/0.02);
+ const node=v=>{const k=q(v); if(key.has(k))return key.get(k); for(let i=0;i<P.length/3;i++){const dx=P[3*i]-v.x, dy=P[3*i+1]-v.y, dz=P[3*i+2]-v.z; if(dx*dx+dy*dy+dz*dz<0.0004){key.set(k,i); return i;}} P.push(v.x,v.y,v.z); const i=P.length/3-1; key.set(k,i); return i;};
+ for(const m of F.members){node(m.A); node(m.B);}
+ const ends=F.members.flatMap(m=>[m.A,m.B]), beams=[], mem=[];
+ for(const m of F.members){const AB=m.B.clone().sub(m.A), L=AB.length(), u=AB.clone().divideScalar(L), ts=[[0,node(m.A)],[1,node(m.B)]];
+  for(const e of ends){const t=e.clone().sub(m.A).dot(u)/L; if(t<=0.02||t>=0.98)continue; const off=m.A.clone().addScaledVector(AB,t).distanceTo(e); if(off<0.015)ts.push([t,node(e)]);}
+  const nsub=Math.floor(L/0.4); for(let k=1;k<=nsub;k++){const t=k/(nsub+1); if(ts.some(([tt])=>Math.abs(tt-t)*L<0.12))continue; ts.push([t,node(m.A.clone().addScaledVector(AB,t))]);}
+  ts.sort((a,b)=>a[0]-b[0]); const ch=ts.filter((x,i)=>i===0||x[1]!==ts[i-1][1]);
+  for(let i=0;i<ch.length-1;i++)beams.push([ch[i][1],ch[i+1][1]]); for(let i=0;i<ch.length-2;i++)beams.push([ch[i][1],ch[i+2][1]]);
+  // skin: each vertex follows the chain at its place along the member
+  const g=m.o.geometry, pos=g.attributes.position, n0=pos.array.slice(), qi=m.o.quaternion.clone().invert(), vi=new Int32Array(pos.count*2), vw=new Float32Array(pos.count);
+  for(let v=0;v<pos.count;v++){const t=Math.min(1,Math.max(0,(n0[3*v+1]+L/2)/L)); let k=0; while(k<ch.length-2&&ch[k+1][0]<t)k++; const a=ch[k], b=ch[k+1]; vi[2*v]=a[1]; vi[2*v+1]=b[1]; vw[v]=Math.min(1,Math.max(0,(t-a[0])/((b[0]-a[0])||1)));}
+  mem.push({g,pos,n0,qi,vi,vw});}
+ const N=P.length/3, X=Float64Array.from(P), X0=Float64Array.from(P), H=Float64Array.from(P), Vv=new Float64Array(3*N), Pv=new Float64Array(3*N);
+ const BL0=beams.map(([a,b])=>Math.hypot(P[3*a]-P[3*b],P[3*a+1]-P[3*b+1],P[3*a+2]-P[3*b+2])), BL=Float64Array.from(BL0);
+ // the passenger-cell floor between the axles is the stiff core
+ const C=veh.C, xm=(C[0].x+C[2].x)/2, hx=(C[0].x-C[2].x)*0.3, yFloor=(veh.car.gc||0.14)-veh.car.h+0.3, core=new Uint8Array(N);
+ for(let i=0;i<N;i++)core[i]=Math.abs(P[3*i]-xm)<hx&&P[3*i+1]<yFloor?1:0;
+ // other parts (joint balls, engine, gearbox, shock towers) ride on their nearest node
+ const near=(x,y,z)=>{let b=0,bd=1e9; for(let i=0;i<N;i++){const d=(P[3*i]-x)**2+(P[3*i+1]-y)**2+(P[3*i+2]-z)**2; if(d<bd){bd=d;b=i;}} return b;};
+ const memO=new Set(F.members.map(m=>m.o)), att=F.children.filter(o=>!memO.has(o)).map(o=>({o,p0:o.position.clone(),n:near(o.position.x,o.position.y,o.position.z)}));
+ // body contact points and suspension mounts read the dent from nearby nodes
+ const hullW=veh.hull0.map(h=>{const d=[]; for(let i=0;i<N;i++){const r=Math.hypot(P[3*i]-h[0],P[3*i+1]-h[1],P[3*i+2]-h[2]); if(r<0.9)d.push([i,1/(r+0.05)]);} d.sort((a,b)=>b[1]-a[1]); const s=d.slice(0,4), t=s.reduce((a,x)=>a+x[1],0)||1; return s.map(([i,w])=>[i,w/t]);});
+ const sus=C.map(c=>{const r=[]; for(let i=0;i<N;i++)if(Math.hypot(P[3*i]-c.x,P[3*i+2]-c.y)<0.45)r.push(i); return r;});
+ SB={N,X,X0,H,Vv,Pv,beams,BL0,BL,core,mem,att,hullW,sus,last:veh.t,awake:0,dirty:false};}
+function softReset(){if(!SB)return; SB.X.set(SB.X0); SB.H.set(SB.X0); SB.Vv.fill(0); SB.BL.set(SB.BL0); SB.awake=0; softDraw(); for(const c of veh.C){c.toe=0;}}
+function softHit(im){const S=SB, d=Math.min(0.75,Math.max(0,(im.v-2.5)*0.042)); if(d<=0.003)return; const Rr=0.3+0.03*im.v, n=im.n, b=im.b;
+ for(let i=0;i<S.N;i++){const r=Math.hypot(S.X[3*i]-b[0],S.X[3*i+1]-b[1],S.X[3*i+2]-b[2]); if(r>=Rr)continue; const f=Math.pow(1-(r/Rr)*(r/Rr),2)*(S.core[i]?0.25:1), u=d*f;
+  for(let k=0;k<3;k++){S.X[3*i+k]+=n[k]*u; S.H[3*i+k]+=n[k]*u*0.8; S.Vv[3*i+k]+=n[k]*u*7;}}
+ S.awake=1.5;}
+function softTick(dt){const S=SB; if(!S||!veh)return; if(veh.softReset){veh.softReset=false; softReset();}
+ for(const im of veh.impacts)if(im.t>S.last){softHit(im);} if(veh.impacts.length)S.last=veh.impacts[veh.impacts.length-1].t;
+ if(S.awake<=0)return; S.awake-=dt; const h=1/240, nsub=Math.min(8,Math.max(1,Math.round(dt/h))), X=S.X, H=S.H, V=S.Vv, Pv=S.Pv;
+ for(let st=0;st<nsub;st++){Pv.set(X); for(let i=0;i<3*S.N;i++)X[i]+=V[i]*h;
+  for(let it=0;it<5;it++){
+   S.beams.forEach(([a,b],j)=>{const dx=X[3*b]-X[3*a], dy=X[3*b+1]-X[3*a+1], dz=X[3*b+2]-X[3*a+2], L=Math.hypot(dx,dy,dz)||1e-6, L0=S.BL[j], e=(L-L0)/L0;
+    if(Math.abs(e)>0.02)S.BL[j]=L/(1+Math.sign(e)*0.02);                       // the beam yields: its rest length follows
+    const c=(L-S.BL[j])/L*0.45, wa=S.core[a]?0.15:1, wb=S.core[b]?0.15:1, sa=wa/(wa+wb), sb=wb/(wa+wb);
+    X[3*a]+=dx*c*sa*2; X[3*a+1]+=dy*c*sa*2; X[3*a+2]+=dz*c*sa*2; X[3*b]-=dx*c*sb*2; X[3*b+1]-=dy*c*sb*2; X[3*b+2]-=dz*c*sb*2;});
+   for(let i=0;i<S.N;i++){const k=S.core[i]?0.6:0.08; for(let c=0;c<3;c++)X[3*i+c]+=(H[3*i+c]-X[3*i+c])*k;}}
+  for(let i=0;i<S.N;i++){const ex=X[3*i]-H[3*i], ey=X[3*i+1]-H[3*i+1], ez=X[3*i+2]-H[3*i+2], e=Math.hypot(ex,ey,ez), y=S.core[i]?0.04:0.015;
+   if(e>y){const f=1-y/e; H[3*i]+=ex*f; H[3*i+1]+=ey*f; H[3*i+2]+=ez*f;}}            // the node yields: its shape follows
+  for(let i=0;i<3*S.N;i++)V[i]=(X[i]-Pv[i])/h*0.96;}
+ softDraw(); softFeed();}
+function softDraw(){const S=SB, X=S.X, X0=S.X0, v3=new THREE.Vector3();
+ for(const m of S.mem){const a=m.pos.array; for(let v=0;v<m.pos.count;v++){const i=m.vi[2*v], j=m.vi[2*v+1], w=m.vw[v];
+   v3.set((X[3*i]-X0[3*i])*(1-w)+(X[3*j]-X0[3*j])*w,(X[3*i+1]-X0[3*i+1])*(1-w)+(X[3*j+1]-X0[3*j+1])*w,(X[3*i+2]-X0[3*i+2])*(1-w)+(X[3*j+2]-X0[3*j+2])*w).applyQuaternion(m.qi);
+   a[3*v]=m.n0[3*v]+v3.x; a[3*v+1]=m.n0[3*v+1]+v3.y; a[3*v+2]=m.n0[3*v+2]+v3.z;}
+  m.pos.needsUpdate=true; m.g.computeVertexNormals(); m.g.boundingSphere=null;}
+ for(const t of S.att){const n=t.n; t.o.position.set(t.p0.x+X[3*n]-X0[3*n],t.p0.y+X[3*n+1]-X0[3*n+1],t.p0.z+X[3*n+2]-X0[3*n+2]); t.o.updateMatrix();}}
+function softFeed(){const S=SB, H=S.H, X0=S.X0;
+ veh.hull.forEach((b,k)=>{const h0=veh.hull0[k]; let dx=0,dy=0,dz=0; for(const [i,w] of S.hullW[k]){dx+=(H[3*i]-X0[3*i])*w; dy+=(H[3*i+1]-X0[3*i+1])*w; dz+=(H[3*i+2]-X0[3*i+2])*w;} b[0]=h0[0]+dx; b[1]=h0[1]+dy; b[2]=h0[2]+dz;});
+ veh.C.forEach((c,ci)=>{const ns=S.sus[ci]; if(!ns.length)return; let dx=0,dz=0,m=0; for(const i of ns){const ex=H[3*i]-X0[3*i], ez=H[3*i+2]-X0[3*i+2]; dx+=ex; dz+=ez; m=Math.max(m,Math.hypot(ex,H[3*i+1]-X0[3*i+1],ez));} dx/=ns.length; dz/=ns.length;
+  c.toe=Math.max(-0.12,Math.min(0.12,(c.a===0?1:-1)*(-dx*0.5*Math.sign(c.y||1))+dz*0.4)); c.dmg=Math.max(c.dmg,m/0.2);});}
 // ---------- tyre marks and touchdown smoke ----------
 // Marks are quads in a ring buffer (the oldest are overwritten): cars lay them where a tyre slides on asphalt, a bike when it
 // runs near the grip limit or locks a wheel, and an aircraft for a few metres where its wheels spin up at touchdown.
@@ -800,7 +865,7 @@ function snapshot(){if(!veh)return null; const r=v=>Math.round(v*1000)/1000;
  return {p:veh.p.map(r),q:veh.q.map(v=>Math.round(v*1e4)/1e4),d:r(veh.delta),v:r(Math.abs(veh.speed)),c:veh.C.map(c=>[r(c.u),r(c.s||0)]),ax:veh.axles.map(a=>r(a.p||0)),b:veh.ctl.brk>0.05?1:0,w:Math.round(veh.E.w),lap:LP?LP.lap:0,prog:lapInfo()?Math.round(lapInfo().progress*1000)/1000:0};}
 // ---------- main loop ----------
 let last=performance.now(), hudT=0, acc=0, tickT=0;
-function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now; genTick(now/1000); placeTick(dtR); if($('start').hidden&&!PAUSED){warnTick(dtR); gTick(dtR); chTick(dtR); trafficTick(dtR); crashWatch(); skidTick();} if(R){fxTick(dtR); headTick();}
+function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now; genTick(now/1000); placeTick(dtR); if($('start').hidden&&!PAUSED){warnTick(dtR); gTick(dtR); chTick(dtR); trafficTick(dtR); crashWatch(); skidTick(); softTick(dtR);} if(R){fxTick(dtR); headTick();}
  if(veh&&$('start').hidden&&!PAUSED){inputs(dtR);
   acc+=dtR; let M=Math.floor(acc/DT); acc-=M*DT; if(ride){acc=0;} if(M>500){M=500;acc=0;}
   const N=Math.max(1,Math.min(60,Math.round(dtR*1000))), t0=veh.t, evs=[]; let k=-1;
@@ -824,4 +889,4 @@ API.snapshot=snapshot; API.lapInfo=lapInfo; API.addOther=addOther; API.removeOth
 API.pushState=(id,s)=>{const it=others.get(id); if(!it)return; it.buf.push({at:performance.now(),s}); if(it.buf.length>8)it.buf.shift();};
 API.release=()=>{frozen=false;}; API.freeze=()=>{frozen=true;}; API.respawn=g=>{if(g!=null)opts.grid=g; spawn();};
 API.setCar=k=>{if(LIST.includes(k)){S.car=k;$('car').value=k;spawn();}}; API.car=()=>S.car; API.T=T;
-API.begin=begin; API._veh=()=>veh; API._place=(x,z,yaw)=>placeVehicle(veh,[x,0,z],yaw); API.cleanup=()=>{document.removeEventListener('visibilitychange',onVis); for(const it of [...others.keys()])removeOther(it); if(AU&&AU.ctx)AU.ctx.close().catch(()=>{}); if(R){R.ren.dispose();}};
+API.begin=begin; API._veh=()=>veh; API._soft=()=>SB&&{N:SB.N,B:SB.beams.length,M:SB.mem.length,maxD:Math.max(...Array.from(SB.H).map((h,i)=>Math.abs(h-SB.X0[i])))}; API._place=(x,z,yaw)=>placeVehicle(veh,[x,0,z],yaw); API.cleanup=()=>{document.removeEventListener('visibilitychange',onVis); for(const it of [...others.keys()])removeOther(it); if(AU&&AU.ctx)AU.ctx.close().catch(()=>{}); if(R){R.ren.dispose();}};

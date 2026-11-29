@@ -17,10 +17,10 @@ function makeFrame(car,corners){
  const st=FRAME_STYLE[car.style]||FRAME_STYLE.sedan, tube=!!st.tube, ladder=!!st.ladder, heavy=tube||ladder, big=car.trav[0]>0.2, bk=big?1.4:1;
  const steel=new THREE.MeshStandardMaterial({color:0xb9c0c7,metalness:0.75,roughness:0.38}), black=new THREE.MeshStandardMaterial({color:0x26292d,metalness:0.55,roughness:0.5});
  const cage=new THREE.MeshStandardMaterial({color:tube?0x2c3136:0x8f979f,metalness:0.7,roughness:0.4}), alu=new THREE.MeshStandardMaterial({color:0x9ea6ad,metalness:0.85,roughness:0.3});
- const Y0=new THREE.Vector3(0,1,0), joints=[];
+ const Y0=new THREE.Vector3(0,1,0), joints=[], members=[], segN=L=>Math.max(1,Math.min(24,Math.round(L/0.12)));   // members are kept for the soft body; tubes are cut every 12 cm so they can bend
  // tube between two nodes (with a small ball at each end so joints read as welded nodes)
- const T=(A,B,r,m)=>{const d=B.clone().sub(A), L=d.length(); if(L<1e-4)return; const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,10),m||steel); o.position.copy(A).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; G.add(o); joints.push([A.clone(),r,m||steel],[B.clone(),r,m||steel]);};
- const Bx=(A,B,w,h,m)=>{const d=B.clone().sub(A), L=d.length(); if(L<1e-4)return; const o=new THREE.Mesh(new THREE.BoxGeometry(w,L,h),m||steel); o.position.copy(A).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; G.add(o);};
+ const T=(A,B,r,m)=>{const d=B.clone().sub(A), L=d.length(); if(L<1e-4)return; const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,10,segN(L)),m||steel); o.position.copy(A).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; G.add(o); members.push({A:A.clone(),B:B.clone(),o,L}); joints.push([A.clone(),r,m||steel],[B.clone(),r,m||steel]);};
+ const Bx=(A,B,w,h,m)=>{const d=B.clone().sub(A), L=d.length(); if(L<1e-4)return; const o=new THREE.Mesh(new THREE.BoxGeometry(w,L,h,1,segN(L),1),m||steel); o.position.copy(A).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; G.add(o); members.push({A:A.clone(),B:B.clone(),o,L});};
  const lerp=(A,B,t)=>A.clone().lerp(B,t), onX=(A,B,x)=>lerp(A,B,(x-A.x)/((B.x-A.x)||1e-9)), onY=(A,B,y)=>lerp(A,B,(y-A.y)/((B.y-A.y)||1e-9));
  const sides=[1,-1], S=(f)=>sides.forEach(f);
  const F=corners.filter(c=>c.a===0), R=corners.filter(c=>c.a===1), xF=F[0].x, xR=R[0].x, wb=xF-xR;
@@ -142,5 +142,5 @@ function makeFrame(car,corners){
  else{const yE=Math.max(ySill+0.12,railY)+0.3; if(st.eng==='mid')blk(xR+0.65,yE,0,0.6,0.5,0.58,alu); else if(st.eng==='rear')blk(xR-0.55,yE,0,0.6,0.45,0.72,alu); else blk(xF-0.2,yE,0,0.6,0.5,0.58,alu);}
  // welded joints: a small ball at each tube end
  const ballG=new THREE.SphereGeometry(1,8,6); for(const [p,r,m] of joints){if(r<0.019)continue; const b=new THREE.Mesh(ballG,m); b.position.copy(p); b.scale.setScalar(r*1.25); G.add(b);}
- return G;}
+ G.members=members; return G;}
 if(typeof module!=='undefined')module.exports={makeFrame,FRAME_STYLE};
