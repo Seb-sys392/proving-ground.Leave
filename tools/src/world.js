@@ -9,6 +9,13 @@ if(KIND==='plane'&&!['runway','air','afb'].includes(S.spawn))S.spawn='runway'; i
 const CHID=MODE==='challenge'?opts.challenge:null; if(CHID){S.spawn=({drag400:'afb',jump:'jumps',wheelie:'afb',bikevmax:'afb',climb22:'afb'})[CHID]||(KIND==='plane'?'air':'afb');}
 if(innerWidth<=760)S.side=false;   // small screens: the garage opens over the view only when asked
 const save=()=>{try{localStorage.setItem('provingground',JSON.stringify({...S,car:['gt3','vy','tt'].includes(S.car)?S.car:'gt3'}));}catch(e){} hooks.onSettings&&hooks.onSettings({...S});};
+const TODS=[{name:'midday',sun:[80,140,40],col:0xfff4e0,i:0.95,sky:0x9fb8cc,hemi:[0xdfefff,0x5a5040,0.75],exp:1.1},
+ {name:'morning',sun:[150,60,-90],col:0xffe2c0,i:0.85,sky:0xb7c6d6,hemi:[0xe6eef8,0x5a5040,0.6],exp:1.05},
+ {name:'golden hour',sun:[-160,38,70],col:0xffb070,i:1.0,sky:0xe3b48a,hemi:[0xffd7b0,0x4a3a30,0.5],exp:1.0},
+ {name:'dusk',sun:[-170,12,40],col:0xff7a50,i:0.55,sky:0x6a6f8e,hemi:[0x9aa3c8,0x2a2630,0.45],exp:1.2},
+ {name:'overcast',sun:[40,160,30],col:0xe8ecef,i:0.45,sky:0xaab3ba,hemi:[0xe9eef2,0x6a6660,1.05],exp:1.05}];
+if(!(S.tod>=0&&S.tod<TODS.length))S.tod=0; let SUNOFF=TODS[S.tod].sun;
+function applyTOD(){if(!R)return; const t=TODS[S.tod]; SUNOFF=t.sun; R.sun.color.setHex(t.col); R.sun.intensity=t.i; R.scene.background.setHex(t.sky); if(R.scene.fog)R.scene.fog.color.setHex(t.sky); R.hemi.color.setHex(t.hemi[0]); R.hemi.groundColor.setHex(t.hemi[1]); R.hemi.intensity=t.hemi[2]; R.ren.toneMappingExposure=t.exp;}
 const NOTES={gt3:'Rear-engined, 375 kW flat-six to 9000 rpm, 7-speed, limited-slip differential, double wishbones in front and multi-link at the rear.',
  vy:'3.8 V6 pushrod, 152 kW, 4-speed, open differential, MacPherson struts and a semi-trailing-arm rear on soft twin-tube dampers.',
  tt:'Race V8 about 640 kW, 3-speed, locked rear axle, 26 in and 33 in of travel on five-tube King bypass shocks with check valves.'};
@@ -23,13 +30,13 @@ try{
  const cv=$('gl'), ren=new THREE.WebGLRenderer({canvas:cv,antialias:true}); ren.setPixelRatio(S.gfx==='low'?1:Math.min(2,devicePixelRatio||1)); ren.shadowMap.enabled=S.gfx!=='low'; ren.shadowMap.type=THREE.PCFSoftShadowMap;
  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9fb8cc); scene.fog=new THREE.Fog(0x9fb8cc,250,1500);
  const cam=new THREE.PerspectiveCamera(60,1,0.05,3000);
- scene.add(new THREE.HemisphereLight(0xdfefff,0x5a5040,0.75));
+ const hemi=new THREE.HemisphereLight(0xdfefff,0x5a5040,0.75); scene.add(hemi);
  const sun=new THREE.DirectionalLight(0xfff4e0,0.95); sun.position.set(80,140,40); sun.castShadow=S.gfx!=='low'; sun.shadow.mapSize.set(2048,2048);
  Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:400}); scene.add(sun); scene.add(sun.target);
  try{scene.environment=makeEnvironment(ren);}catch(e){}
  ren.outputColorSpace=THREE.SRGBColorSpace; if('useLegacyLights' in ren)ren.useLegacyLights=true; ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.1;
 
- R={ren,scene,cam,sun};
+ R={ren,scene,cam,sun,hemi}; applyTOD();
 }catch(e){R=null;}
 if(!R){$('start').querySelector('p').textContent='The 3D view could not start: this browser has no WebGL, or the 3D library did not load.';}
 // ---------- terrain meshes ----------
@@ -158,6 +165,7 @@ addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
  if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyT'&&ride&&ride.P.tvc){ride.tvcOn=!(ride.tvcOn||(ride.tvcOn!==false&&ride.P.tvc.on)); const n=$('carNote'); if(n)n.textContent=ride.P.tvc.name+(ride.tvcOn?' on':' off')+' (T)'; return;}
  if(e.code==='KeyL'&&ride&&ride.P.fbw){ride.fbw=ride.fbw===false; const n=$('carNote'); if(n)n.textContent='Fly-by-wire limiter '+(ride.fbw===false?'OFF: you can pull past the AoA and g limits':'on')+' (L)'; return;}
+ if(e.code==='KeyO'){S.tod=(S.tod+1)%TODS.length; save(); applyTOD(); window.__todSync&&window.__todSync(); return;}
  if(e.code==='KeyH'){helpEl.style.display=helpEl.style.display==='none'?'block':'none'; return;}
  if(e.code==='KeyP'&&$('start').hidden){PAUSED=!PAUSED; const m=$('msg'); if(m)m.innerHTML=PAUSED?'Paused<small>P to carry on</small>':''; return;}
  if(e.code==='KeyK'&&KIND==='plane'){S.warn=WMODE[(WMODE.indexOf(S.warn)+1)%3]; save(); const n=$('carNote'); if(n)n.textContent='Warnings: '+S.warn+' (K changes it)'; return;}
@@ -205,7 +213,7 @@ function buildGenWorld(sc0,patches,groundCol){const W=T.W, G={rotors:[],lights:[
   const sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3)); sg.setAttribute('color',new THREE.Float32BufferAttribute(scl,3)); sg.setIndex(si); sg.computeVertexNormals();
   sc.add(new THREE.Mesh(sg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));}
  // roads: ribbons that follow the flattened road surface, with a dashed centre line on sealed roads
- {const P=[],Cc=[],I=[]; const ASP=[0.24,0.25,0.27], GRV=[0.56,0.5,0.4], WH=[0.86,0.86,0.82];
+ {const P=[],Cc=[],I=[]; const ASP=[0.24,0.25,0.27], GRV=[0.56,0.5,0.4], WH=[0.6,0.6,0.56];
   for(const r of W.roads){const pts=r.pts, hw=r.w/2, base0=P.length/3; let n=0;
    for(let q=0;q<pts.length;q++){const a=pts[Math.max(0,q-1)], b=pts[Math.min(pts.length-1,q+1)], L=Math.hypot(b[0]-a[0],b[1]-a[1])||1, nx=-(b[1]-a[1])/L, nz=(b[0]-a[0])/L, [x,z]=pts[q];
     for(const o of [-hw,-0.15,0.15,hw]){const px=x+nx*o, pz=z+nz*o; P.push(px,T.height(px,pz)+0.06,pz); const centre=Math.abs(o)<0.2&&r.surf===1&&!r.street&&(q%2===0); Cc.push(...(centre?WH:r.surf===1?ASP:GRV));} n++;}
@@ -281,7 +289,7 @@ function camera(dt){const c=R.cam, car=veh.car, p=new THREE.Vector3(...veh.p), e
  if(camSnap){camPos.copy(pos);camLook.copy(look);camSnap=false;} else {camPos.lerp(pos,k);camLook.lerp(look,k);}
  c.position.copy(camPos); c.up.set(0,1,0); if(S.cam==='cockpit'){c.up.set(ey[0],ey[1],ey[2]);} c.lookAt(camLook);
  c.fov=S.cam==='cockpit'?70:58; if(KIND==='plane'&&c.far<20000){c.far=20000; if(R.scene.fog){R.scene.fog.near=900; R.scene.fog.far=7500;}} if(KIND!=='plane'&&c.far<6000){c.far=6000; if(R.scene.fog){R.scene.fog.near=300; R.scene.fog.far=2600;}} c.updateProjectionMatrix();
- R.sun.position.set(p.x+80,p.y+140,p.z+40); R.sun.target.position.copy(p);}
+ const so=SUNOFF; R.sun.position.set(p.x+so[0],p.y+so[1],p.z+so[2]); R.sun.target.position.copy(p);}
 // ---------- side panel ----------
 const toggle=(id,key,on,off,cb)=>{const b=$(id);const sync=()=>{b.setAttribute('aria-pressed',String(!!S[key]));b.textContent=S[key]?on:off;};sync();b.onclick=()=>{S[key]=!S[key];sync();save();cb&&cb();};};
 toggle('abs','abs','ABS on','ABS off',()=>veh.abs=S.abs); toggle('tc','tc','Traction control on','Traction control off',()=>{veh.tc=S.tc; if(ride)ride.aw=S.tc;});
@@ -371,9 +379,9 @@ function chTick(dt){if(!CHID||!veh)return; const d=CHDEF[CHID]; if(!d)return; if
   (CH.st==='done'?(CH.fail?`<div style="color:#ff8a7a;font-weight:700">${CH.fail}</div>`:`<div style="color:#8fe39a;font-weight:700">${CH.text}</div>`)+'<div style="opacity:.8;margin-top:6px">R tries again</div>':`<div style="font-variant-numeric:tabular-nums">${CH.line||(CH.st==='ready'?'Ready':'')}</div>`);}
 // ---------- per-mode text: start screen, side panel, help (H) ----------
 const KEYS={
- car:[['W / ↑','throttle'],['S / ↓','brake; hold at a standstill for reverse'],['A D / ← →','steer'],['Space','handbrake'],['E / Q','gear up / down (manual)'],['C','camera'],['R','recover'],['V','next vehicle'],['M','world map'],['N','new world (free play)'],['P','pause'],['H','this help'],['Gamepad','left stick, triggers, A handbrake, bumpers shift, Y camera, B recover']],
- bike:[['W / ↑','throttle'],['S / ↓','front brake'],['Space','rear brake'],['A D / ← →','lean left / right (the rider countersteers for you)'],['E / Q','gear up / down'],['TC button','wheelie and stoppie control on / off'],['C','camera'],['R','pick the bike up'],['V','next bike'],['M','world map'],['N','new world (free play)'],['P','pause'],['H','this help'],['Gamepad','left stick lean, triggers throttle and brake']],
- plane:[['Shift / Ctrl','throttle up / down'],['W / S or ↑ ↓','pitch (S pulls the nose up; I swaps it)'],['A D / ← →','roll'],['Q / E','rudder; steers on the ground'],['F','flaps'],['B or Space','wheel brakes (air brake in jets)'],['X','afterburner (jets with reheat)'],['T','thrust vectoring (fighters)'],['L','fly-by-wire limiter (fighters)'],['K','warning loudness: loud, normal, off'],['C','camera'],['R','recover in the air'],['V','next aircraft'],['M','world map'],['P','pause'],['H','this help'],['Gamepad','left stick pitch and roll, bumpers rudder, triggers throttle']]};
+ car:[['W / ↑','throttle'],['S / ↓','brake; hold at a standstill for reverse'],['A D / ← →','steer'],['Space','handbrake'],['E / Q','gear up / down (manual)'],['C','camera'],['R','recover'],['V','next vehicle'],['M','world map'],['N','new world (free play)'],['O','time of day'],['P','pause'],['H','this help'],['Gamepad','left stick, triggers, A handbrake, bumpers shift, Y camera, B recover']],
+ bike:[['W / ↑','throttle'],['S / ↓','front brake'],['Space','rear brake'],['A D / ← →','lean left / right (the rider countersteers for you)'],['E / Q','gear up / down'],['TC button','wheelie and stoppie control on / off'],['C','camera'],['R','pick the bike up'],['V','next bike'],['M','world map'],['N','new world (free play)'],['O','time of day'],['P','pause'],['H','this help'],['Gamepad','left stick lean, triggers throttle and brake']],
+ plane:[['Shift / Ctrl','throttle up / down'],['W / S or ↑ ↓','pitch (S pulls the nose up; I swaps it)'],['A D / ← →','roll'],['Q / E','rudder; steers on the ground'],['F','flaps'],['B or Space','wheel brakes (air brake in jets)'],['X','afterburner (jets with reheat)'],['T','thrust vectoring (fighters)'],['L','fly-by-wire limiter (fighters)'],['K','warning loudness: loud, normal, off'],['C','camera'],['R','recover in the air'],['V','next aircraft'],['M','world map'],['O','time of day'],['P','pause'],['H','this help'],['Gamepad','left stick pitch and roll, bumpers rudder, triggers throttle']]};
 const keyHTML=k=>KEYS[k].map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
 {const st=$('start'); if(st){const h=st.querySelector('h1'), p=st.querySelector('p'), kk=st.querySelector('.keys');
   if(KIND==='bike'){h.textContent='Ride'; p.textContent='Six motorcycles on engine-lab engines: superbikes, a naked bike, a cruiser and two motocross bikes. The bike leans by the real balance of gravity and cornering force; the rider countersteers to lean it. Wheelies and stoppies turn about the axles. The world outside the test area is generated from a seed: towns, roads and an air force base.';}
@@ -395,12 +403,15 @@ const keyHTML=k=>KEYS[k].map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
 {const side=$('side'); const card=side&&[...side.querySelectorAll('.card')][1]; if(card&&R){const b=document.createElement('button'); b.className='btn'; const sync=()=>{b.textContent=S.gfx==='low'?'Graphics: low':'Graphics: high';}; sync();
   b.onclick=()=>{S.gfx=S.gfx==='low'?'high':'low'; save(); sync(); R.ren.setPixelRatio(S.gfx==='low'?1:Math.min(2,devicePixelRatio||1)); R.ren.shadowMap.enabled=S.gfx!=='low'; R.sun.castShadow=S.gfx!=='low'; R.scene.traverse(o=>{if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material]; for(const m of ms)m.needsUpdate=true;}}); const r=R.ren.domElement; R.ren.setSize(r.clientWidth,r.clientHeight,false);};
   const row=document.createElement('div'); row.className='row'; row.appendChild(b); card.appendChild(row);}}
+// time of day: sun direction and colour, sky and fog, ambient light (O cycles it)
+{const side=$('side'); const card=side&&[...side.querySelectorAll('.card')][1]; if(card&&R){const b=document.createElement('button'); b.className='btn'; const sync=()=>{b.textContent='Time: '+TODS[S.tod].name;}; sync();
+  b.onclick=()=>{S.tod=(S.tod+1)%TODS.length; save(); applyTOD(); sync();}; const row=document.createElement('div'); row.className='row'; row.appendChild(b); card.appendChild(row); window.__todSync=sync;}}
 // help overlay (H) and pause (P)
 let PAUSED=false; const helpEl=document.createElement('div'); helpEl.style.cssText='position:absolute;right:16px;top:70px;max-width:min(420px,92vw);max-height:70vh;overflow:auto;padding:14px 16px;border-radius:14px;background:rgba(10,14,20,.86);color:#fff;font:14px/1.4 Inter,system-ui,sans-serif;z-index:8;display:none';
 helpEl.innerHTML=`<div style="font:700 16px Inter;margin-bottom:8px">Controls</div><div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px">${keyHTML(KIND).replace(/<b>/g,'<b style="white-space:nowrap">')}</div><div style="opacity:.7;margin-top:8px">H closes this panel.</div>`;
 {const host=$('msg')&&$('msg').parentNode; if(host)host.appendChild(helpEl);}
 async function begin(sound){hooks.onBegin&&hooks.onBegin();$('start').hidden=true; if(sound){try{AU=await startAudio();}catch(e){AU=null;} sendCfg();} $('gl').focus&&$('gl').focus();}
-$('go').onclick=()=>begin(true); $('goQuiet').onclick=()=>begin(false);
+$('go').onclick=()=>begin(true); $('goQuiet').onclick=()=>begin(false); $('go').disabled=false; $('goQuiet').disabled=false;
 // ---------- audio streams and HUD logs ----------
 const STR={hs:[0,1,2,3].map(()=>new Float32Array(64)),pf:[0,1,2,3].map(()=>new Float32Array(64)),cv:[0,1,2,3].map(()=>new Float32Array(64)),ch:new Float32Array(64),sq:new Float32Array(64),sf:new Float32Array(64).fill(900)};
 let ftLP=[0,0,0,0];

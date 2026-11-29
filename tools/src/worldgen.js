@@ -171,6 +171,7 @@ function genWorld(seed,ctx){
   for(const g of L){const ax=g.a[0], az=g.a[1], bx=g.b[0]-ax, bz=g.b[1]-az, l2=bx*bx+bz*bz||1, t=Math.max(0,Math.min(1,((x-ax)*bx+(z-az)*bz)/l2)), px=ax+bx*t, pz=az+bz*t, d=Math.hypot(x-px,z-pz);
    if(d<g.r.w/2+8&&(!best||d<best.d))best={d,px,pz,r:g.r};} return best;};
  // terrain height change: pads, then roads (flat across their width, following the ground along their length)
+ W.padH=padH; W.nearRoad=nearRoad;
  W.mods=(x,z,h)=>{h=padH(x,z,h); const q=nearRoad(x,z); if(q){const hc=padH(q.px,q.pz,outer(q.px,q.pz)), hw=q.r.w/2; if(q.d<=hw)return hc; return hc+(h-hc)*sst(hw,hw+8,q.d);} return h;};
  W.surf=(x,z)=>{if(W.paved.some(r=>sdRect(r,x,z)<0))return 1; const q=nearRoad(x,z); if(q&&q.d<=q.r.w/2)return q.r.surf; return -1;};
  W.blocked=(x,z)=>{const q=nearRoad(x,z); if(q&&q.d<q.r.w/2+6)return true; const L=padGrid.get(key(Math.floor(x/PG),Math.floor(z/PG))); if(L)for(const p of L){const d=p.shape==='rect'?sdRect(p.r,x,z):Math.hypot(x-p.cx,z-p.cz)-p.r; if(d<25)return true;} return false;};

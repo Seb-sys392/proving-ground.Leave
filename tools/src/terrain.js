@@ -69,7 +69,15 @@ function createTerrain(opts){ opts=opts||{};
  const W=opts.seed!=null&&opts.seed!==false?genWorld(opts.seed,{outer,deserty,sst}):null;   // towns, roads, the air force base
  function base(x,z){const fx=(x-S0)/D, fz=(z-S0)/D, cx=Math.max(0,Math.min(N-1.0001,fx)), cz=Math.max(0,Math.min(N-1.0001,fz)), i=Math.floor(cx), j=Math.floor(cz), u=cx-i, v=cz-j;
   const hIn=(H[j*N+i]*(1-u)+H[j*N+i+1]*u)*(1-v)+(H[(j+1)*N+i]*(1-u)+H[(j+1)*N+i+1]*u)*v;
-  const d=Math.max(Math.abs(x),Math.abs(z))-1000; if(d<=0)return hIn; const w=sst(0,400,d), h=hIn*(1-w)+outer(x,z)*w; return W?W.mods(x,z,h):h;}
+  const d=Math.max(Math.abs(x),Math.abs(z))-1000; if(d<=0)return hIn; const w=sst(0,400,d), h=hIn*(1-w)+outer(x,z)*w; if(!W)return h;
+  const hp=W.padH(x,z,h), q=W.nearRoad(x,z); if(!q)return hp;
+  // roads lie on the same 50 m triangles the distant ground is drawn with, so the drawn road and the driven road agree
+  const hr=coarse(x,z), hw=q.r.w/2; if(q.d<=hw)return hr; return hr+(hp-hr)*sst(hw,hw+8,q.d);}
+ function prePad(x,z){const fx=(x-S0)/D, fz=(z-S0)/D, cx=Math.max(0,Math.min(N-1.0001,fx)), cz=Math.max(0,Math.min(N-1.0001,fz)), i=Math.floor(cx), j=Math.floor(cz), u=cx-i, v=cz-j;
+  const hIn=(H[j*N+i]*(1-u)+H[j*N+i+1]*u)*(1-v)+(H[(j+1)*N+i]*(1-u)+H[(j+1)*N+i+1]*u)*v, d=Math.max(Math.abs(x),Math.abs(z))-1000; if(d<=0)return hIn; const w=sst(0,400,d); return W.padH(x,z,hIn*(1-w)+outer(x,z)*w);}
+ function coarse(x,z){const st=50, gi=Math.floor(x/st), gj=Math.floor(z/st), u=x/st-gi, v=z/st-gj, x0=gi*st, z0=gj*st;   // same split as the drawn mesh: triangles (a,b,c) and (b,d,c)
+  if(u+v<=1){const ha=prePad(x0,z0), hb=prePad(x0+st,z0), hc=prePad(x0,z0+st); return ha+u*(hb-ha)+v*(hc-ha);}
+  const hb=prePad(x0+st,z0), hc=prePad(x0,z0+st), hd=prePad(x0+st,z0+st); return hd+(1-u)*(hc-hd)+(1-v)*(hb-hd);}
  const kerbAt=(x,z)=>{const i=Math.round((x-S0)/D), j=Math.round((z-S0)/D); if(i<0||j<0||i>=N||j>=N||SF[j*N+i]!==4)return null; return trkLocal(x,z);};
  const height=(x,z)=>{let h=base(x,z)+(x>540&&x<1000&&Math.abs(z)<1000&&!(Math.abs(x-930)<28)?detail(x,z):0); const q=kerbAt(x,z); if(q){const r=trk.kerb[q.k]; if(r>0)h+=r*kerbH(q.o);} return h;};
  const normal=(x,z)=>{const e=0.25, hx=height(x+e,z)-height(x-e,z), hz=height(x,z+e)-height(x,z-e); const n=[-hx/(2*e),1,-hz/(2*e)], l=Math.hypot(...n); return [n[0]/l,n[1]/l,n[2]/l];};
