@@ -325,7 +325,7 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
  const I=P.I, wv=k.w, Iw=[I[0]*wv[0],I[1]*wv[1],I[2]*wv[2]], gyro=cross(wv,Iw);
  k.w=k.w.map((x,i)=>x+(Mt[i]-gyro[i])/I[i]*dt);
  const wq=[0,k.w[0],k.w[1],k.w[2]], dq=qmul(k.q,wq); k.q=qn(k.q.map((x,i)=>x+0.5*dq[i]*dt));
- k.alpha=a; k.beta=b; k.V=V; k.M=M; k.rho=rho; k.speed=uu; k.vel=k.v; k.rpm=E.w*30/Math.PI;}
+ k.nz=-Z/(k.m*g); k.alpha=a; k.beta=b; k.V=V; k.M=M; k.rho=rho; k.speed=uu; k.vel=k.v; k.rpm=E.w*30/Math.PI;}
 
 // ---- plane model: fuselage truss (formers and longerons), wing spars with a carry-through and ribs, fin and tailplane rooted on
 // the fuselage structure, hinged control surfaces, engine on bearers (or jet engines in the fuselage / on pylons), gear legs from
