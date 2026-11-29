@@ -236,7 +236,7 @@ function makeCar3D(car,veh,opts){
  function update(veh,dt){
   if(frame.engine&&veh.E)frame.engine.step(veh.E.w*dt);
   root.position.set(veh.p[0],veh.p[1],veh.p[2]); root.quaternion.set(veh.q[1],veh.q[2],veh.q[3],veh.q[0]);
-  const lw=(k,p,dx)=>V3(k.c.x+(dx||0),p.z-car.h,k.c.sg*p.y), brk=veh.ctl&&veh.ctl.brk>0.05;
+  const lw=(k,p,dx)=>V3(k.c.x+(dx||0),p.z-car.h,k.c.sg*p.y+(k.c.dz||0)), brk=veh.ctl&&veh.ctl.brk>0.05;
   tails.forEach(m=>m.material.emissiveIntensity=brk?3:0.5); tailBar.material.emissiveIntensity=brk?3:0.5;
   for(const k of K){const c=k.c, g=k.g, sh=k.sh, q=c.q||geoAt(g,c.u), P=n=>geoPt(g,n,q.i,q.t); let H,SU,SL; qS.setFromAxisAngle(YA,c.a===0?-veh.delta:0);
    if(g.solid){const A=veh.axles[c.a]; H=V3(c.x,car.rt-car.h+c.s,c.y); qC.setFromAxisAngle(XA,A.p); k.wheel.quaternion.copy(qC).multiply(qS);

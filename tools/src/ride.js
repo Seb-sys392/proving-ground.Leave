@@ -340,15 +340,15 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
   const steerAng=steerWheel?-c.yaw*0.35*Math.max(0,1-Math.abs(vf)/30):0, slip=Math.atan2(vs+vf*steerAng,Math.max(1.5,Math.abs(vf))), Fside=-Fn*Math.max(-mu,Math.min(mu,9*slip));   // a tyre: side force grows with slip angle and with the load on that wheel
   const Fw=[fx[0]*Ffwd+sd[0]*Fside,Fn,fx[2]*Ffwd+sd[2]*Fside]; F=F.map((x,j)=>x+Fw[j]);
   const m=cross(wp,Fw); Mg=Mg.map((x,j)=>x+m[j]);
-  if(Fn>k.m*g*6)k.crash={msg:'Hit the ground too hard'};});
+  if(Fn>k.m*g*6){if(!k.crash)(k.impacts=k.impacts||[]).push({b:gp.slice(),n:qrot(qconj(k.q),[0,1,0]),v:Math.max(0,-vp[1])+0.1*Math.hypot(vp[0],vp[2]),t:k.t}); k.crash={msg:'Hit the ground too hard'};}});
  // a nose, wing tip or belly touching the ground
  const gd=Math.max(...P.gear.map(g=>-g[1])), ty=Math.max(-0.85*gd,(P.wy!=null?P.wy:-0.45)*u+P.b/2*Math.tan(P.dih||0));
- for(const bp of [[P.len*0.45,0,0],[0,ty,P.b/2],[0,ty,-P.b/2],[0,-(locked?0.8:0.3)*gd,0]]){const wp=qrot(k.q,bp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]]; if(pt[1]<T.height(pt[0],pt[2])-0.05*u&&Math.hypot(...k.v)>4)k.crash={msg:!locked?'Landed with the gear up':bp[0]>1?(P.jet?'Nose hit the ground':'Propeller strike'):'Wing or belly hit the ground'};}
+ for(const bp of [[P.len*0.45,0,0],[0,ty,P.b/2],[0,ty,-P.b/2],[0,-(locked?0.8:0.3)*gd,0]]){const wp=qrot(k.q,bp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]]; if(pt[1]<T.height(pt[0],pt[2])-0.05*u&&Math.hypot(...k.v)>4){const vn=-k.v[1], vt=Math.hypot(k.v[0],k.v[2]); (k.impacts=k.impacts||[]).push({b:bp.slice(),n:qrot(qconj(k.q),[0,1,0]),v:Math.max(0,vn)+0.15*vt,t:k.t});} if(pt[1]<T.height(pt[0],pt[2])-0.05*u&&Math.hypot(...k.v)>4)k.crash={msg:!locked?'Landed with the gear up':bp[0]>1?(P.jet?'Nose hit the ground':'Propeller strike'):'Wing or belly hit the ground'};}
  // buildings, masts, turbines and parked aircraft: any part of the plane inside one is a crash (a slow nudge on the ground just stops it)
  if(T.obstNear){const pts=[[0,0,0],[P.len*0.4,0,0],[-P.len*0.55,0.3*u,0],[0,0,P.b/2],[0,0,-P.b/2]];
   for(const o of T.obstNear(k.p[0],k.p[2]).concat(T.obstNear(k.p[0]+k.v[0]*0.1,k.p[2]+k.v[2]*0.1))){for(const bp of pts){const wp=qrot(k.q,bp), x=k.p[0]+wp[0], y=k.p[1]+wp[1], z=k.p[2]+wp[2]; if(y>o.ytop||y<o.y0-1)continue;
    const dx=x-o.cx, dz=z-o.cz, lu=dx*o.c+dz*o.s, lv=-dx*o.s+dz*o.c; if(Math.abs(lu)>o.hu||Math.abs(lv)>o.hv)continue;
-   if(Math.hypot(...k.v)>6)k.crash={msg:'Flew into a structure'}; else {k.v=k.v.map(q=>-q*0.2);} break;}}}
+   if(Math.hypot(...k.v)>6){const V=Math.hypot(...k.v); (k.impacts=k.impacts||[]).push({b:bp.slice(),n:qrot(qconj(k.q),k.v.map(q=>-q/V)),v:V,t:k.t}); k.crash={msg:'Flew into a structure'};} else {k.v=k.v.map(q=>-q*0.2);} break;}}}
  // integrate
  k.v=k.v.map((x,i)=>x+F[i]/k.m*dt); k.p=k.p.map((x,i)=>x+k.v[i]*dt);
  const Mgb=qrot(qconj(k.q),Mg), Mt=[Mb[0]+Mgb[0],Mb[1]+Mgb[1],Mb[2]+Mgb[2]];
@@ -366,7 +366,8 @@ function plane3D(k){
  const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:0.55,roughness:0.45},o||{}));
  const alu=M(0xb9c0c7), dark=M(0x2a2e33), ctrl=M(0xe8a317,{metalness:0.3}), rubber=M(0x151617,{roughness:0.95,metalness:0}), hot=M(0x8a5a3a,{metalness:0.8,roughness:0.35}), suit=M(0x4a5a3a,{roughness:0.8,metalness:0}), helm=M(0xd8d8d0,{roughness:0.4,metalness:0.1});
  const V3=(x,y,z)=>new THREE.Vector3(x,y,z), Y0=V3(0,1,0), rr=v=>v*u;
- const T=(g,a,b,r,m)=>{const d=b.clone().sub(a), L=d.length(); if(L<1e-4)return; const o=new THREE.Mesh(new THREE.CylinderGeometry(r*u,r*u,L,8),m||alu); o.position.copy(a).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; g.add(o); return o;};
+ const members=[]; body.members=members;   // structure members fixed to the airframe, kept for the soft body
+ const T=(g,a,b,r,m)=>{const d=b.clone().sub(a), L=d.length(); if(L<1e-4)return; const o=new THREE.Mesh(new THREE.CylinderGeometry(r*u,r*u,L,8,g===body?Math.max(1,Math.min(24,Math.round(L/(0.15*Math.max(u,0.25))))):1),m||alu); o.position.copy(a).addScaledVector(d,0.5); o.quaternion.setFromUnitVectors(Y0,d.divideScalar(L)); o.castShadow=true; g.add(o); if(g===body)members.push({A:a.clone(),B:b.clone(),o,L}); return o;};
  const L=P.len, xN=L*0.36, xT=xN-L, hb=P.b/2, tp=P.taper||0.55, cr=2*P.c/(1+tp), tsw=Math.tan((P.swp||0)*Math.PI/180), fus=P.fus||'prop';
  // ---- fuselage cross-sections: half width, half height and centre height along the length (f = 0 at the nose) ----
  const sec=f=>{f=Math.max(0,Math.min(1,f)); let w,hh,yc=0;

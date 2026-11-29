@@ -152,7 +152,7 @@ function rideProxy(k){return {ride:k,kind:KIND,car:k.car,ctl:k.ctl,E:k.E,dt0:{en
 function spawnRide(where){if(car3&&R)R.scene.remove(car3.root);
  if(KIND==='plane'){const air=(where||S.spawn)==='air', sp=air?[-120,60,0.6]:((where||S.spawn)==='afb'&&T.SPAWN.afb?T.SPAWN.afb:T.SPAWN.runway); ride=createPlane(RKEY,T,[sp[0],0,sp[1]],sp[2],air); ride.wind=windVec(); if(R){ride3=plane3D(ride);}}
  else{const sp=T.SPAWN[where||S.spawn]||T.SPAWN.circuit; ride=createBike(RKEY,T,[sp[0],0,sp[1]],sp[2]); ride.aw=S.tc!==false; if(R){ride3=bike3D(ride);}}
- veh=rideProxy(ride); if(R){car3={root:ride3.root,update:(v,dt)=>ride3.update(ride,dt)}; linearize(car3.root); R.scene.add(car3.root);}
+ veh=rideProxy(ride); if(R){car3={root:ride3.root,update:(v,dt)=>ride3.update(ride,dt)}; linearize(car3.root); R.scene.add(car3.root); softInit();}
  $('carName').textContent=ride.car.name.replace(/\s*\(.*\)/,''); $('carNote').textContent=(KIND==='plane'?PLANE_NOTE+` Rotate at about ${ride.P.vr} m/s (${Math.round(ride.P.vr/0.5144)} kn).`+(S.invPitch?' Pitch is swapped (W pulls up).':''):BIKE_NOTE); camSnap=true; sendCfg(); hooks.onSpawn&&hooks.onSpawn(RKEY);}
 const BIKE_NOTE='A/D lean, W throttle, S brakes, Space rear brake, E/Q shift. Watch the steering angle: to lean into a turn the bike first steers the other way (countersteer).';
 const PLANE_NOTE='Fighters: T thrust vectoring, L fly-by-wire limiter. M shows the world map. K sets the jet warnings (loud, normal, off). Shift / Ctrl throttle, W/S or arrows pitch (S pulls up; I swaps it), A/D roll, Q/E rudder, F flaps, G gear, B brakes, X afterburner (jets with reheat). Lift off near the rotate speed shown here.';
@@ -368,7 +368,8 @@ function headTick(){if(!R||!veh)return; if(!HEAD){HEAD=new THREE.SpotLight(0xfff
 //  - the dented shape feeds back: the body contact points move with it, and a bent suspension mount puts toe on that wheel
 //    (and past 20 cm the arm counts as bent). Recover (R) repairs the car.
 var SB=null;
-function softInit(){SB=null; if(!R||!car3||KIND!=='car')return; const F=car3.root.children.find(o=>o.members); if(!F||!F.members.length)return;
+function softInit(){SB=null; if(!R||!car3||KIND==='bike')return; const plane=KIND==='plane', F=plane?car3.root.children[0]:car3.root.children.find(o=>o.members); if(!F||!F.members||!F.members.length)return;
+ const src=plane?ride:veh;
  const P=[], key=new Map(), q=v=>Math.round(v.x/0.02)+','+Math.round(v.y/0.02)+','+Math.round(v.z/0.02);
  const node=v=>{const k=q(v); if(key.has(k))return key.get(k); for(let i=0;i<P.length/3;i++){const dx=P[3*i]-v.x, dy=P[3*i+1]-v.y, dz=P[3*i+2]-v.z; if(dx*dx+dy*dy+dz*dz<0.0004){key.set(k,i); return i;}} P.push(v.x,v.y,v.z); const i=P.length/3-1; key.set(k,i); return i;};
  for(const m of F.members){node(m.A); node(m.B);}
@@ -377,30 +378,37 @@ function softInit(){SB=null; if(!R||!car3||KIND!=='car')return; const F=car3.roo
   for(const e of ends){const t=e.clone().sub(m.A).dot(u)/L; if(t<=0.02||t>=0.98)continue; const off=m.A.clone().addScaledVector(AB,t).distanceTo(e); if(off<0.015)ts.push([t,node(e)]);}
   const nsub=Math.floor(L/0.4); for(let k=1;k<=nsub;k++){const t=k/(nsub+1); if(ts.some(([tt])=>Math.abs(tt-t)*L<0.12))continue; ts.push([t,node(m.A.clone().addScaledVector(AB,t))]);}
   ts.sort((a,b)=>a[0]-b[0]); const ch=ts.filter((x,i)=>i===0||x[1]!==ts[i-1][1]);
+  if(ch.length<2)continue;   // a very short member: it rides on its node like any other part
   for(let i=0;i<ch.length-1;i++)beams.push([ch[i][1],ch[i+1][1]]); for(let i=0;i<ch.length-2;i++)beams.push([ch[i][1],ch[i+2][1]]);
   // skin: each vertex follows the chain at its place along the member
   const g=m.o.geometry, pos=g.attributes.position, n0=pos.array.slice(), qi=m.o.quaternion.clone().invert(), vi=new Int32Array(pos.count*2), vw=new Float32Array(pos.count);
   for(let v=0;v<pos.count;v++){const t=Math.min(1,Math.max(0,(n0[3*v+1]+L/2)/L)); let k=0; while(k<ch.length-2&&ch[k+1][0]<t)k++; const a=ch[k], b=ch[k+1]; vi[2*v]=a[1]; vi[2*v+1]=b[1]; vw[v]=Math.min(1,Math.max(0,(t-a[0])/((b[0]-a[0])||1)));}
-  mem.push({g,pos,n0,qi,vi,vw});}
+  mem.push({g,pos,n0,qi,vi,vw,o:m.o});}
  const N=P.length/3, X=Float64Array.from(P), X0=Float64Array.from(P), H=Float64Array.from(P), Vv=new Float64Array(3*N), Pv=new Float64Array(3*N);
  const BL0=beams.map(([a,b])=>Math.hypot(P[3*a]-P[3*b],P[3*a+1]-P[3*b+1],P[3*a+2]-P[3*b+2])), BL=Float64Array.from(BL0);
- // the passenger-cell floor between the axles is the stiff core
- const C=veh.C, xm=(C[0].x+C[2].x)/2, hx=(C[0].x-C[2].x)*0.3, yFloor=(veh.car.gc||0.14)-veh.car.h+0.3, core=new Uint8Array(N);
- for(let i=0;i<N;i++)core[i]=Math.abs(P[3*i]-xm)<hx&&P[3*i+1]<yFloor?1:0;
+ // the stiff core: the passenger-cell floor between the axles of a car, the wing box and centre fuselage of an aircraft
+ const core=new Uint8Array(N); let C=null;
+ if(plane){const Pp=ride.P; for(let i=0;i<N;i++)core[i]=Math.abs(P[3*i])<0.1*Pp.len&&Math.abs(P[3*i+2])<0.12*Pp.b?1:0;}
+ else{C=veh.C; const xm=(C[0].x+C[2].x)/2, hx=(C[0].x-C[2].x)*0.3, yFloor=(veh.car.gc||0.14)-veh.car.h+0.3; for(let i=0;i<N;i++)core[i]=Math.abs(P[3*i]-xm)<hx&&P[3*i+1]<yFloor?1:0;}
  // other parts (joint balls, engine, gearbox, shock towers) ride on their nearest node
- const near=(x,y,z)=>{let b=0,bd=1e9; for(let i=0;i<N;i++){const d=(P[3*i]-x)**2+(P[3*i+1]-y)**2+(P[3*i+2]-z)**2; if(d<bd){bd=d;b=i;}} return b;};
- const memO=new Set(F.members.map(m=>m.o)), att=F.children.filter(o=>!memO.has(o)).map(o=>({o,p0:o.position.clone(),n:near(o.position.x,o.position.y,o.position.z)}));
+ // weights over the three nearest nodes, so a part spread over several mounts (an engine) moves with all of them
+ const near=(x,y,z)=>{const d=[]; for(let i=0;i<N;i++)d.push([i,Math.sqrt((P[3*i]-x)**2+(P[3*i+1]-y)**2+(P[3*i+2]-z)**2)]); d.sort((a,b)=>a[1]-b[1]); const s3=d.slice(0,3).map(([i,r])=>[i,1/(r+0.05)]), t=s3.reduce((a,x)=>a+x[1],0); return s3.map(([i,w])=>[i,w/t]);};
+ const memO=new Set(mem.map(m=>m.o)), att=F.children.filter(o=>!memO.has(o)).map(o=>({o,p0:o.position.clone(),n:near(o.position.x,o.position.y,o.position.z)}));
  // body contact points and suspension mounts read the dent from nearby nodes
- const hullW=veh.hull0.map(h=>{const d=[]; for(let i=0;i<N;i++){const r=Math.hypot(P[3*i]-h[0],P[3*i+1]-h[1],P[3*i+2]-h[2]); if(r<0.9)d.push([i,1/(r+0.05)]);} d.sort((a,b)=>b[1]-a[1]); const s=d.slice(0,4), t=s.reduce((a,x)=>a+x[1],0)||1; return s.map(([i,w])=>[i,w/t]);});
- const sus=C.map(c=>{const r=[]; for(let i=0;i<N;i++)if(Math.hypot(P[3*i]-c.x,P[3*i+2]-c.y)<0.45)r.push(i); return r;});
- SB={N,X,X0,H,Vv,Pv,beams,BL0,BL,core,mem,att,hullW,sus,last:veh.t,awake:0,dirty:false};}
-function softReset(){if(!SB)return; SB.X.set(SB.X0); SB.H.set(SB.X0); SB.Vv.fill(0); SB.BL.set(SB.BL0); SB.awake=0; softDraw(); for(const c of veh.C){c.toe=0;}}
-function softHit(im){const S=SB, d=Math.min(0.75,Math.max(0,(im.v-2.5)*0.042)); if(d<=0.003)return; const Rr=0.3+0.03*im.v, n=im.n, b=im.b;
+ const hullW=plane?[]:veh.hull0.map(h=>{const d=[]; for(let i=0;i<N;i++){const r=Math.hypot(P[3*i]-h[0],P[3*i+1]-h[1],P[3*i+2]-h[2]); if(r<0.9)d.push([i,1/(r+0.05)]);} d.sort((a,b)=>b[1]-a[1]); const s=d.slice(0,4), t=s.reduce((a,x)=>a+x[1],0)||1; return s.map(([i,w])=>[i,w/t]);});
+ const sus=plane?[]:C.map(c=>{c.x0=c.x; c.y0=c.y; c.dz=0; const r=[]; for(let i=0;i<N;i++)if(Math.hypot(P[3*i]-c.x,P[3*i+2]-c.y)<0.45)r.push(i); return r;});
+ // crush per m/s above 2.5 m/s, the cap, and the size of the dent: a light airframe crushes further and over a span scaled to its size
+ const sc=plane?{k:0.06,cap:0.3*ride.P.len,R:Math.max(0.25,ride.u)}:{k:0.042,cap:0.75,R:1};
+ SB={N,X,X0,H,Vv,Pv,beams,BL0,BL,core,mem,att,hullW,sus,src,plane,sc,last:(src.impacts&&src.impacts.length)?src.impacts[src.impacts.length-1].t:-1,awake:0};}
+function softReset(){if(!SB)return; SB.X.set(SB.X0); SB.H.set(SB.X0); SB.Vv.fill(0); SB.BL.set(SB.BL0); SB.awake=0; softDraw(); if(!SB.plane)for(const c of veh.C){c.toe=0; if(c.x0!=null){c.x=c.x0; c.y=c.y0; c.dz=0;}}}
+function softHit(im){const S=SB, d=Math.min(S.sc.cap,Math.max(0,(im.v-2.5)*S.sc.k)); if(d<=0.003)return; const Rr=(0.3+0.03*Math.min(60,im.v))*S.sc.R, n=im.n; let b=im.b;
+ // the load reaches the structure at its nearest node (a wheel's contact patch is below the frame)
+ {let bi=0,bd=1e9; for(let i=0;i<S.N;i++){const r=(S.X[3*i]-b[0])**2+(S.X[3*i+1]-b[1])**2+(S.X[3*i+2]-b[2])**2; if(r<bd){bd=r;bi=i;}} if(Math.sqrt(bd)>0.25)b=[S.X[3*bi],S.X[3*bi+1],S.X[3*bi+2]];}
  for(let i=0;i<S.N;i++){const r=Math.hypot(S.X[3*i]-b[0],S.X[3*i+1]-b[1],S.X[3*i+2]-b[2]); if(r>=Rr)continue; const f=Math.pow(1-(r/Rr)*(r/Rr),2)*(S.core[i]?0.25:1), u=d*f;
   for(let k=0;k<3;k++){S.X[3*i+k]+=n[k]*u; S.H[3*i+k]+=n[k]*u*0.8; S.Vv[3*i+k]+=n[k]*u*7;}}
  S.awake=1.5;}
-function softTick(dt){const S=SB; if(!S||!veh)return; if(veh.softReset){veh.softReset=false; softReset();}
- for(const im of veh.impacts)if(im.t>S.last){softHit(im);} if(veh.impacts.length)S.last=veh.impacts[veh.impacts.length-1].t;
+function softTick(dt){const S=SB; if(!S||!veh)return; if(!S.plane&&veh.softReset){veh.softReset=false; softReset();}
+ const imp=S.src.impacts||[]; for(const im of imp)if(im.t>S.last){softHit(im);} if(imp.length)S.last=imp[imp.length-1].t;
  if(S.awake<=0)return; S.awake-=dt; const h=1/240, nsub=Math.min(8,Math.max(1,Math.round(dt/h))), X=S.X, H=S.H, V=S.Vv, Pv=S.Pv;
  for(let st=0;st<nsub;st++){Pv.set(X); for(let i=0;i<3*S.N;i++)X[i]+=V[i]*h;
   for(let it=0;it<5;it++){
@@ -412,17 +420,19 @@ function softTick(dt){const S=SB; if(!S||!veh)return; if(veh.softReset){veh.soft
   for(let i=0;i<S.N;i++){const ex=X[3*i]-H[3*i], ey=X[3*i+1]-H[3*i+1], ez=X[3*i+2]-H[3*i+2], e=Math.hypot(ex,ey,ez), y=S.core[i]?0.04:0.015;
    if(e>y){const f=1-y/e; H[3*i]+=ex*f; H[3*i+1]+=ey*f; H[3*i+2]+=ez*f;}}            // the node yields: its shape follows
   for(let i=0;i<3*S.N;i++)V[i]=(X[i]-Pv[i])/h*0.96;}
- softDraw(); softFeed();}
+ softDraw(); if(!S.plane)softFeed();}
 function softDraw(){const S=SB, X=S.X, X0=S.X0, v3=new THREE.Vector3();
  for(const m of S.mem){const a=m.pos.array; for(let v=0;v<m.pos.count;v++){const i=m.vi[2*v], j=m.vi[2*v+1], w=m.vw[v];
    v3.set((X[3*i]-X0[3*i])*(1-w)+(X[3*j]-X0[3*j])*w,(X[3*i+1]-X0[3*i+1])*(1-w)+(X[3*j+1]-X0[3*j+1])*w,(X[3*i+2]-X0[3*i+2])*(1-w)+(X[3*j+2]-X0[3*j+2])*w).applyQuaternion(m.qi);
    a[3*v]=m.n0[3*v]+v3.x; a[3*v+1]=m.n0[3*v+1]+v3.y; a[3*v+2]=m.n0[3*v+2]+v3.z;}
   m.pos.needsUpdate=true; m.g.computeVertexNormals(); m.g.boundingSphere=null;}
- for(const t of S.att){const n=t.n; t.o.position.set(t.p0.x+X[3*n]-X0[3*n],t.p0.y+X[3*n+1]-X0[3*n+1],t.p0.z+X[3*n+2]-X0[3*n+2]); t.o.updateMatrix();}}
+ for(const t of S.att){let dx=0,dy=0,dz=0; for(const [n,w] of t.n){dx+=(X[3*n]-X0[3*n])*w; dy+=(X[3*n+1]-X0[3*n+1])*w; dz+=(X[3*n+2]-X0[3*n+2])*w;} t.o.position.set(t.p0.x+dx,t.p0.y+dy,t.p0.z+dz); t.o.updateMatrix();}}
 function softFeed(){const S=SB, H=S.H, X0=S.X0;
  veh.hull.forEach((b,k)=>{const h0=veh.hull0[k]; let dx=0,dy=0,dz=0; for(const [i,w] of S.hullW[k]){dx+=(H[3*i]-X0[3*i])*w; dy+=(H[3*i+1]-X0[3*i+1])*w; dz+=(H[3*i+2]-X0[3*i+2])*w;} b[0]=h0[0]+dx; b[1]=h0[1]+dy; b[2]=h0[2]+dz;});
- veh.C.forEach((c,ci)=>{const ns=S.sus[ci]; if(!ns.length)return; let dx=0,dz=0,m=0; for(const i of ns){const ex=H[3*i]-X0[3*i], ez=H[3*i+2]-X0[3*i+2]; dx+=ex; dz+=ez; m=Math.max(m,Math.hypot(ex,H[3*i+1]-X0[3*i+1],ez));} dx/=ns.length; dz/=ns.length;
-  c.toe=Math.max(-0.12,Math.min(0.12,(c.a===0?1:-1)*(-dx*0.5*Math.sign(c.y||1))+dz*0.4)); c.dmg=Math.max(c.dmg,m/0.2);});}
+ veh.C.forEach((c,ci)=>{const ns=S.sus[ci]; if(!ns.length)return; let dx=0,dz=0,m=0,ws=1e-9; for(const i of ns){const ex=H[3*i]-X0[3*i], ez=H[3*i+2]-X0[3*i+2], e=Math.hypot(ex,H[3*i+1]-X0[3*i+1],ez); dx+=ex*e; dz+=ez*e; ws+=e; m=Math.max(m,e);} dx/=ws; dz/=ws;   // weighted to the mounts that moved most
+  c.toe=Math.max(-0.12,Math.min(0.12,(c.a===0?1:-1)*(-dx*0.5*Math.sign(c.y||1))+dz*0.4)); c.dmg=Math.max(c.dmg,m/0.2);
+  // the wheel goes where its mount went: a crushed nose pushes the front wheels back (shorter wheelbase), a side hit pushes one in
+  if(c.x0!=null){const ddx=Math.max(-0.35,Math.min(0.35,dx)), ddz=Math.max(-0.25,Math.min(0.25,dz)); c.x=c.x0+ddx; c.y=c.y0+ddz; c.dz=ddz;}});}
 // ---------- tyre marks and touchdown smoke ----------
 // Marks are quads in a ring buffer (the oldest are overwritten): cars lay them where a tyre slides on asphalt, a bike when it
 // runs near the grip limit or locks a wheel, and an aircraft for a few metres where its wheels spin up at touchdown.
