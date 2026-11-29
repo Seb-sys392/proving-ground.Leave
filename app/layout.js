@@ -6,7 +6,8 @@ const tight = Inter_Tight({ subsets: ['latin'], variable: '--f-tight', weight: [
 
 export const metadata = {
   title: { default: 'Proving Ground', template: '%s · Proving Ground' },
-  description: 'Drive, race and learn vehicle engineering on real physics: engines, suspension, bypass shocks and tyres.',
+  description: 'Drive, ride, fly, race and learn engineering on real physics: engines and jet turbines, suspension and bypass shocks, tyres, motorcycles and aircraft, in a generated open world.',
+  openGraph: { title: 'Proving Ground', description: 'Cars, motorcycles and aircraft on real physics, with challenges, a garage, live races and engineering lessons.', type: 'website' },
 };
 export const viewport = { themeColor: '#0d0f11', width: 'device-width', initialScale: 1 };
 

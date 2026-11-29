@@ -20,11 +20,11 @@ const T=createTerrain({seed:SEED});
 // ---------- three.js scene ----------
 let R=null;
 try{
- const cv=$('gl'), ren=new THREE.WebGLRenderer({canvas:cv,antialias:true}); ren.setPixelRatio(Math.min(2,devicePixelRatio||1)); ren.shadowMap.enabled=true; ren.shadowMap.type=THREE.PCFSoftShadowMap;
+ const cv=$('gl'), ren=new THREE.WebGLRenderer({canvas:cv,antialias:true}); ren.setPixelRatio(S.gfx==='low'?1:Math.min(2,devicePixelRatio||1)); ren.shadowMap.enabled=S.gfx!=='low'; ren.shadowMap.type=THREE.PCFSoftShadowMap;
  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9fb8cc); scene.fog=new THREE.Fog(0x9fb8cc,250,1500);
  const cam=new THREE.PerspectiveCamera(60,1,0.05,3000);
  scene.add(new THREE.HemisphereLight(0xdfefff,0x5a5040,0.75));
- const sun=new THREE.DirectionalLight(0xfff4e0,0.95); sun.position.set(80,140,40); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+ const sun=new THREE.DirectionalLight(0xfff4e0,0.95); sun.position.set(80,140,40); sun.castShadow=S.gfx!=='low'; sun.shadow.mapSize.set(2048,2048);
  Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:400}); scene.add(sun); scene.add(sun.target);
  try{scene.environment=makeEnvironment(ren);}catch(e){}
  ren.outputColorSpace=THREE.SRGBColorSpace; if('useLegacyLights' in ren)ren.useLegacyLights=true; ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.1;
@@ -353,7 +353,7 @@ const CHDEF={
   init(){ride.p=[ride.p[0],9000,ride.p[2]]; const f=qrot(ride.q,[1,0,0]); ride.v=f.map(q=>q*240); ride.lever=1; ride.jet.S.n=0.97;},
   tick(c,dt){c.st='run'; c.t+=dt; c.line=`Mach ${ride.M.toFixed(2)} · ${c.t.toFixed(1)} s · ${Math.round(ride.p[1])} m`; if(ride.crash)return chFail(c,ride.crash.msg); if(ride.M>=2)chDone(c,c.t,`${c.t.toFixed(1)} s`); if(c.t>600)chFail(c,'Out of time');}}};
 function chApproach(dist,hAgl,V,lever,flaps){const r=AFB(); if(!r)return; const u=-1600-dist, x=r.cx+u*r.c, z=r.cz+u*r.s, yaw=Math.atan2(-r.s,r.c), gs=Math.atan2(hAgl,dist);
- ride.q=qmul(qax([0,1,0],yaw),qax([0,0,1],-gs+0.04)); const f=qrot(ride.q,[1,0,0]); ride.p=[x,T.height(x,z)+hAgl,z]; ride.v=[Math.cos(yaw)*V*Math.cos(gs),-Math.sin(gs)*V,-Math.sin(yaw)*V*Math.cos(gs)]; ride.w=[0,0,0]; ride.lever=lever; ride.ctl.flaps=flaps; if(ride.jet)ride.jet.S.n=0.7; else ride.E.w=ride.P.gov*Math.PI/30*0.9; ride.onGround=false;}
+ ride.q=qmul(qax([0,1,0],yaw),qax([0,0,1],-gs+0.04)); const f=qrot(ride.q,[1,0,0]); ride.p=[x,Math.max(T.W.afb.h+hAgl,T.height(x,z)+60),z]; ride.v=[Math.cos(yaw)*V*Math.cos(gs),-Math.sin(gs)*V,-Math.sin(yaw)*V*Math.cos(gs)]; ride.w=[0,0,0]; ride.lever=lever; ride.ctl.flaps=flaps; if(ride.jet)ride.jet.S.n=0.7; else ride.E.w=ride.P.gov*Math.PI/30*0.9; ride.onGround=false;}
 function chLanding(c,dt,o){c.st='run'; c.t+=dt; const [u,v]=rwy(ride.p[0],ride.p[2]), agl=ride.p[1]-T.height(ride.p[0],ride.p[2]);
  if(ride.crash)return chFail(c,ride.crash.msg);
  if(!c.td){c.vy=ride.v[1]; if(ride.onGround){c.td={u:u+1600,v,sink:-c.vy}; if(Math.abs(v)>24||u<-1600)return chFail(c,'Touched down off the runway');}
@@ -391,6 +391,10 @@ const keyHTML=k=>KEYS[k].map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
   const how=side.querySelector('details.card'); if(how)how.innerHTML=KIND==='plane'?
    '<summary><b>How it works</b></summary><ul><li>Rigid body in six degrees of freedom. Forces from stability derivatives: lift with a stall and post-stall fall-off, induced drag, wave drag past the critical Mach number, damping in pitch, roll and yaw.</li><li>Piston engines run on the engine lab’s cycle model with a constant-speed propeller; thrust is the smaller of momentum-theory static thrust and η·P/V.</li><li>Jets run the engine lab’s gas-turbine model at your Mach number and height: spool inertia, fuel control, afterburner. Engines are calibrated to published thrust.</li><li>Thrust vectoring turns the thrust line at the nozzles; the lever arm to the centre of mass gives the moment.</li><li>Landing gear: spring-damper struts and tyres whose side force follows slip angle and load.</li><li>The pilot greys out under sustained high g and can black out (G-LOC).</li></ul>':
    '<summary><b>How it works</b></summary><ul><li>Lean balance: h·φ″ = g·sin φ − a·cos φ, with a = v²·tan δ ÷ L. A rider controller picks the steering angle that brings the lean to your target, so countersteer happens on its own.</li><li>Grip: a friction circle; braking and drive get only the grip that the corner leaves (cornering ABS and traction control).</li><li>Wheelies and stoppies turn about the axles: wheel-torque reaction plus inertial force at the centre of mass against the weight. The bike crashes when its tail hits the ground or it goes over the bars.</li><li>Engines are the engine lab’s models with a slipping launch clutch and a sequential gearbox.</li></ul>';}}
+// graphics quality: high (shadows, full pixel ratio) or low (no shadows, 1× pixels) for slower computers
+{const side=$('side'); const card=side&&[...side.querySelectorAll('.card')][1]; if(card&&R){const b=document.createElement('button'); b.className='btn'; const sync=()=>{b.textContent=S.gfx==='low'?'Graphics: low':'Graphics: high';}; sync();
+  b.onclick=()=>{S.gfx=S.gfx==='low'?'high':'low'; save(); sync(); R.ren.setPixelRatio(S.gfx==='low'?1:Math.min(2,devicePixelRatio||1)); R.ren.shadowMap.enabled=S.gfx!=='low'; R.sun.castShadow=S.gfx!=='low'; R.scene.traverse(o=>{if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material]; for(const m of ms)m.needsUpdate=true;}}); const r=R.ren.domElement; R.ren.setSize(r.clientWidth,r.clientHeight,false);};
+  const row=document.createElement('div'); row.className='row'; row.appendChild(b); card.appendChild(row);}}
 // help overlay (H) and pause (P)
 let PAUSED=false; const helpEl=document.createElement('div'); helpEl.style.cssText='position:absolute;right:16px;top:70px;max-width:min(420px,92vw);max-height:70vh;overflow:auto;padding:14px 16px;border-radius:14px;background:rgba(10,14,20,.86);color:#fff;font:14px/1.4 Inter,system-ui,sans-serif;z-index:8;display:none';
 helpEl.innerHTML=`<div style="font:700 16px Inter;margin-bottom:8px">Controls</div><div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px">${keyHTML(KIND).replace(/<b>/g,'<b style="white-space:nowrap">')}</div><div style="opacity:.7;margin-top:8px">H closes this panel.</div>`;

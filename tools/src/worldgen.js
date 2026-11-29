@@ -35,13 +35,16 @@ function genWorld(seed,ctx){
  const addPad=p=>{W.pads.push(p); return p;};
  // =========================== AIR FORCE BASE ===========================
  {let best=null;
-  for(let t=0;t<60;t++){const axisX=rnd()<0.5, cx=R(1900,5200), cz=R(-5000,5000), a=axisX?0:Math.PI/2, r0=rect(cx,cz,a,1750,450);
+  for(let t=0;t<90;t++){const ang=R(-1.2,1.2), rr=R(3300,4700), cx=Math.cos(ang)*rr, cz=Math.sin(ang)*rr, a=Math.atan2(cz,cx), r0=rect(cx,cz,a,2150,450);   // runway points away from the middle, so the approach to its inner end comes in over low ground
    const corners=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0],[0,1],[0,-1],[1,0],[-1,0]].map(([i,j])=>toW(r0,i*r0.hu,j*r0.hv));
-   if(corners.some(([x,z])=>Math.max(Math.abs(x),Math.abs(z))<1500||Math.hypot(x,z)>6000||Math.hypot(x-2600,z+1900)<700||deserty(x,z)<0.5))continue;
-   const hs=corners.map(([x,z])=>outer(x,z)), v=Math.max(...hs)-Math.min(...hs); if(!best||v<best.v)best={r0,v,h:hs.reduce((p,q)=>p+q,0)/hs.length};}
+   if(corners.some(([x,z])=>Math.max(Math.abs(x),Math.abs(z))<1150||Math.hypot(x,z)>6800||Math.hypot(x-2600,z+1900)<700)||deserty(cx,cz)<0.5)continue;
+   const hs=corners.map(([x,z])=>outer(x,z)), v=Math.max(...hs)-Math.min(...hs), hm=hs.reduce((p,q)=>p+q,0)/hs.length;
+   // both approaches must be clear: the ground under a 3° glide path (out to 10 km) stays below it with margin
+   let block=0; for(const e of [-1])for(let d=200;d<=7000;d+=200){const [x,z]=toW(r0,e*(1600+d),0); if(Math.hypot(x,z)>7900)break; const over=outer(x,z)-(hm+d*0.035); if(over>0)block+=over;}
+   const sc=v+block*0.5; if(!best||sc<best.sc)best={r0,v,sc,h:hm};}
   if(!best){const a=0, r0=rect(3600,3600,a,1750,450); best={r0,v:0,h:outer(3600,3600)};}
   const r0=best.r0, H=best.h, nm='Air Force Base '+name();
-  addPad({shape:'rect',r:r0,h:H,fall:220}); W.afb={r:r0,h:H,name:nm};
+  addPad({shape:'rect',r:r0,h:H,fall:380}); W.afb={r:r0,h:H,name:nm};
   W.sites.push({type:'afb',label:'air force base',name:nm,x:r0.cx,z:r0.cz,rad:1800,road:true,big:true});
   const P=(u,v)=>toW(r0,u,v), pave=(u0,u1,v0,v1)=>{const [x,z]=P((u0+u1)/2,(v0+v1)/2); W.paved.push(rect(x,z,r0.a,Math.abs(u1-u0)/2,Math.abs(v1-v0)/2));};
   pave(-1600,1600,-24,24);                                  // runway 3.2 km × 48 m
