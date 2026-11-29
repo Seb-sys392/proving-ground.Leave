@@ -2,7 +2,7 @@
 
 Drive, ride, fly, race and learn engineering on real physics, in the browser.
 
-- **Play** (`/play`) – one open world for every mode: a 2 km test area (circuit with raised kerbs, gravel stage, skid pad, desert whoops, jumps, rocks, airstrip) inside a 16 km world generated from a seed: cities, towns, villages, desert outposts, mountain hamlets, farms, factories, wind farms, radio masts, roads and an air force base. M shows the map, N makes a new world, O changes the time of day, H shows the controls.
+- **Play** (`/play`) – one open world for every mode: a 2 km test area (circuit with raised kerbs, gravel stage, skid pad, desert whoops, jumps, rocks, airstrip) inside a 16 km world generated from a seed: cities, towns, villages, desert outposts, mountain hamlets, farms, factories, wind farms, radio masts, roads and an air force base. M shows the map, N makes a new world, O changes the time of day (midday to night, with street, runway and vehicle lights), H shows the controls.
   - **Drive** – Porsche 911 GT3, Holden VY Berlina wagon, Trophy Truck, plus garage builds.
   - **Ride** – six motorcycles on engine-lab engines; lean balance with a countersteering rider, friction-circle grip, wheelies and stoppies about the axles.
   - **Fly** – retractable gear (G) on every aircraft; Spitfire, radial trainer, RC jet (JetCat P100), Starfighter (J79), Hornet (2 × F404) and Raptor (2 × F119) with fly-by-wire and thrust vectoring, and a twin-jet airliner. Jet engines run the engine lab's gas-turbine model; pilots grey out and can G-LOC; loud cockpit warnings.
