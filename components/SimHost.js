@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef } from 'react';
 let corePromise = null;
 // three.js and the simulation core load once per tab, only on pages that need them
 export function loadCore() {
-  if (!corePromise) corePromise = Promise.all([import('three'), import('@/lib/sim/core')]).then(([THREE, m]) => ({ core: m.buildSimCore(THREE), THREE }));
+  // the glTF loader comes along for the closed engine models (modelled in Blender, in /public/models/engines)
+  if (!corePromise) corePromise = Promise.all([import('three'), import('@/lib/sim/core'), import('three/examples/jsm/loaders/GLTFLoader.js')])
+    .then(([THREE, m, G]) => ({ core: m.buildSimCore({ ...THREE, GLTFLoader: G.GLTFLoader }), THREE }));
   return corePromise;
 }
 

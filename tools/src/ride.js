@@ -167,7 +167,7 @@ function bike3D(k){
   T(fork,Y.bars==='clip'?a:a.clone().setZ(0),b,0.011,Y.bars==='pull'?chrome:dark); const g=b.clone().add(V3(-0.02,0,s*0.05)); T(fork,b,g,0.017,skin); grips.push(g.clone().add(head));}
  // ---- swingarm pivot and engine ----
  const xP=xR+Y.sw*Math.cos(0.12), yP=yRw+Y.sw*Math.sin(0.12), pivot=V3(xP,yP,0), cx=(xF+xR)/2+(B.style==='cruiser'?0.02:0.04), cy=gy+Y.cy;
- const EM=makeEngine3D(k.E.key); let eTop=cy+0.25, eFront=cx+0.2, eRear=cx-0.2, eW=0.3;
+ const EM=makeEngine3D(k.E.key,{closed:true}); let eTop=cy+0.25, eFront=cx+0.2, eRear=cx-0.2, eW=0.3;
  if(EM){EM.group.position.set(cx,cy,0); EM.group.rotation.z=Y.cyl; body.add(EM.group); k.EM=EM; eTop=cy+EM.ht*0.62; eW=Math.min(0.3,EM.wid*0.5);
   const cr=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.2,Math.max(0.2,Math.min(0.42,EM.len*1.1))),dark); cr.position.set(cx-0.06,cy-0.07,0); body.add(cr);   // crankcase and gearbox
   eRear=cx-0.25; eFront=cx+0.17;}
@@ -439,7 +439,7 @@ function plane3D(k){
    else{const s=sOf(ps[2]), le=V3(leAt(s),yW(s),ps[2]), le2=V3(leAt(s)-0.45*chordAt(s),yW(s),ps[2]);     // pylon: nacelle top to the wing front spar and leading edge
     T(body,V3(ps[0]+0.25*Ln,ps[1]+R,ps[2]),le,0.05,dark); T(body,V3(ps[0]-0.35*Ln,ps[1]+R*0.9,ps[2]),le2,0.05,dark); T(body,V3(ps[0]+0.25*Ln,ps[1]+R,ps[2]),V3(ps[0]-0.35*Ln,ps[1]+R*0.9,ps[2]),0.04,dark);}}}
  else { // piston engine on its bearers, crank along the fuselage, and the propeller
-  const EM=makeEngine3D(k.E.key), xe=xN-(EM?EM.len/2:0.8)-0.3; if(EM){EM.group.rotation.y=Math.PI/2; EM.group.position.set(xe,0.05,0); body.add(EM.group); k.EM=EM;}
+  const EM=makeEngine3D(k.E.key,{closed:true}), xe=xN-(EM?EM.len/2:0.8)-0.3; if(EM){EM.group.rotation.y=Math.PI/2; EM.group.position.set(xe,0.05,0); body.add(EM.group); k.EM=EM;}
   const xfw=xN-L*0.2; for(const sd of [-1,1]){T(body,V3(xN-0.15,-0.22,sd*0.3),lon(sd>0?2:3,xfw),0.02,dark); T(body,V3(xN-0.15,0.25,sd*0.3),lon(sd>0?1:0,xfw),0.02,dark); T(body,V3(xN-0.15,-0.22,sd*0.3),V3(xN-0.15,0.25,sd*0.3),0.02,dark);}
   T(body,V3(xN-0.15,0.25,-0.3),V3(xN-0.15,0.25,0.3),0.02,dark); T(body,V3(xN-0.15,-0.22,-0.3),V3(xN-0.15,-0.22,0.3),0.02,dark);
   const prop=new THREE.Group(); prop.position.set(xN+0.15,0.05,0); body.add(prop); T(body,V3(xN-0.15,0.05,0),V3(xN+0.15,0.05,0),0.06,dark);   // prop shaft from the reduction gear

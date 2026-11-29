@@ -126,7 +126,7 @@ function makeFrame(car,corners){
   T(c[0],c[2],0.025,pm); T(c[1],c[3],0.025,pm); T(V3((x0+x1)/2,yB,-Bh*0.9),V3((x0+x1)/2,yB,Bh*0.9),0.022,pm);}
  // ---------- powertrain: the engine-lab model at true size, on mounts to the rails ----------
  const blk=(x,y,z,l,h,w,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),m); o.position.set(x,y,z); o.castShadow=true; G.add(o); return o;};
- const key=Object.keys(CARS).find(k=>CARS[k]===car), EM=(typeof makeEngine3D==='function')?makeEngine3D(key):null;
+ const key=Object.keys(CARS).find(k=>CARS[k]===car), EM=(typeof makeEngine3D==="function")?makeEngine3D(key,{closed:true}):null;
  if(EM){
   const len=EM.len, wid=EM.wid||0.6, yC=heavy?Z(rt+0.12):Math.max(ySill+0.2,Z(Math.max(gc+0.22,rt*0.92)));
   let x0,z0=0,ry; if(st.eng==='trans'){x0=xF+0.02; ry=0; z0=-0.08;} else if(st.eng==='rear'){x0=xR-0.18-len/2; ry=Math.PI/2;} else if(st.eng==='mid'){x0=xR+0.38+len/2; ry=-Math.PI/2;} else {x0=xF+0.12-len/2; ry=-Math.PI/2;}

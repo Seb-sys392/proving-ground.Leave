@@ -84,6 +84,7 @@ async function registerBuild(b,onProgress){
   fire:rot?Array.from({length:n},(_,k)=>k*720/n):e.fire,bank:rot?Array.from({length:n},(_,k)=>k%2):e.bank,exhaust:{banks:(e.exhaust.banks||[{L:2.5,pan:0,hdr:0}]),muf:e.exhaust.muf,intake:e.exhaust.intake||0.7,mech:e.exhaust.mech||0.8}};
  // 3D engine model and its sound
  ENGINE_GEO[key]=rot?{type:'rotary',rotors:e.rotors,cc:e.cc}:{type:e.type,layout:e.layout,cyl:e.cyl,bore:e.bore,stroke:e.stroke,rod:e.rod,cr:e.cr,bankAngle:e.bankAngle||(e.layout==='V'?90:0),fire:e.fire,bank:e.bank,valves:e.valves||null};
+ ENGINE_GEO[key].base='lab_'+b.engine.base; ENGINE_GEO[key].baseBore=(B&&B.bore)||e.bore;   // the closed model of the base engine, scaled to the new bore
  ENGINE_SND[key]={banks:ENGINES[key].exhaust.banks,muf:e.exhaust.muf,intake:ENGINES[key].exhaust.intake,mech:ENGINES[key].exhaust.mech,idle:ENGINES[key].idle,redline:e.redline};
  // chassis with the tuning applied
  const base=CARS[b.chassis], t=b.tune, car=JSON.parse(JSON.stringify(base));
