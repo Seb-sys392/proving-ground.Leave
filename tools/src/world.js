@@ -34,7 +34,7 @@ try{
  const cam=new THREE.PerspectiveCamera(60,1,0.05,3000);
  const hemi=new THREE.HemisphereLight(0xdfefff,0x5a5040,0.75); scene.add(hemi);
  const sun=new THREE.DirectionalLight(0xfff4e0,0.95); sun.position.set(80,140,40); sun.castShadow=S.gfx!=='low'; sun.shadow.mapSize.set(2048,2048);
- Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:400}); scene.add(sun); scene.add(sun.target);
+ Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:400}); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.035;   // no shadow acne stripes scene.add(sun); scene.add(sun.target);
  try{scene.environment=makeEnvironment(ren);}catch(e){}
  ren.outputColorSpace=THREE.SRGBColorSpace; if('useLegacyLights' in ren)ren.useLegacyLights=true; ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.1;
 
@@ -58,9 +58,9 @@ function buildCircuit(sc){const t=T.trk, m=t.m, ds=t.ds;
   x.fillStyle='rgba(0,0,0,0.35)'; x.fillRect(0,0,2,h); x.fillRect(w/2-1,0,2,h);
   const g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,'rgba(20,20,22,0.45)'); g.addColorStop(0.35,'rgba(20,20,22,0.12)'); g.addColorStop(1,'rgba(20,20,22,0)'); x.fillStyle=g; x.fillRect(0,0,w,h);
   for(let i=0;i<2500;i++){x.fillStyle=`rgba(0,0,0,${rnd()*0.12})`; x.fillRect(rnd()*w,rnd()*h,1,1);}});
- const matA=new THREE.MeshStandardMaterial({map:asphalt,roughness:0.92,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
- const matL=new THREE.MeshStandardMaterial({color:0xf2f2ee,roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
- const matK=new THREE.MeshStandardMaterial({map:kerbT,roughness:0.55,metalness:0,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+ const matA=new THREE.MeshStandardMaterial({map:asphalt,roughness:0.92,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
+ const matL=new THREE.MeshStandardMaterial({color:0xf2f2ee,roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
+ const matK=new THREE.MeshStandardMaterial({map:kerbT,roughness:0.55,metalness:0,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-12});
  // generic strip along the loop: columns are [offset, height(k,o)], u along the track, v across
  const strip=(ks,ke,cols,lift,uLen,vOf,mat,closed)=>{const n=ke-ks+1, C=cols.length, P=new Float32Array(n*C*3), UV=new Float32Array(n*C*2), I=[];
   for(let a=0;a<n;a++){const k=(ks+a)%m; for(let c=0;c<C;c++){const [o,hf]=cols[c], x=t.X[k]+t.nx[k]*o, z=t.Z[k]+t.nz[k]*o, q=a*C+c;
@@ -79,7 +79,7 @@ function buildCircuit(sc){const t=T.trk, m=t.m, ds=t.ds;
    k0=-1;}}
  // start / finish: a white line and a chequered band across the track
  const chk=canvasTex(32,256,(x,w,h)=>{for(let i=0;i<2;i++)for(let j=0;j<16;j++){x.fillStyle=(i+j)%2?'#111':'#f4f4f4'; x.fillRect(i*16,j*16,16,16);}});
- const kS=t.kStart; strip(kS,kS+3,[[-6,null],[6,null]],0.036,1.5,(o)=>(o+6)/12,new THREE.MeshStandardMaterial({map:chk,roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+ const kS=t.kStart; strip(kS,kS+3,[[-6,null],[6,null]],0.036,1.5,(o)=>(o+6)/12,new THREE.MeshStandardMaterial({map:chk,roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}));
  // grid boxes behind the line
  for(let g=1;g<=6;g++){const k=kS-Math.round(g*16/ds), sd=g%2?-1:1; strip(k,k+1,[[sd*1.2,null],[sd*4.4,null]],0.035,1,(o,c)=>c,matL);
   strip(k-8,k,[[sd*4.25,null],[sd*4.4,null]],0.035,1,(o,c)=>c,matL);}
@@ -119,7 +119,7 @@ function buildWorld(){const sc=R.scene, step=2, N=Math.floor((T.N-1)/step)+1;
    for(let s=0;s<2;s++){const o=s?w1:w0, x=a[0]+nx*o, z=a[1]+nz*o, q=(k*2+s)*3; P[q]=x;P[q+1]=T.height(x,z)+lift;P[q+2]=z; const c=colorAt(k); Cl[q]=c[0];Cl[q+1]=c[1];Cl[q+2]=c[2];}}
   for(let k=0;k<m-1;k++){const a=k*2,b=a+1,c=a+2,d=a+3;I.push(a,c,b,b,c,d);}
   const gg=new THREE.BufferGeometry(); gg.setAttribute('position',new THREE.BufferAttribute(P,3)); gg.setAttribute('color',new THREE.BufferAttribute(Cl,3)); gg.setIndex(I); gg.computeVertexNormals();
-  const me=new THREE.Mesh(gg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})); me.receiveShadow=true; sc.add(me);};
+  const me=new THREE.Mesh(gg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4})); me.receiveShadow=true; sc.add(me);};
  buildCircuit(sc);
  ribbon(T.grav,false,-4.5,4.5,()=>[0.58,0.53,0.44],0.04);
  // skid pad with painted circles and cones
@@ -245,9 +245,9 @@ function buildGenWorld(sc0,patches,groundCol){const W=T.W, G={rotors:[],lights:[
     for(const sd of [-1,1]){const ax=a[0]+n0x*eo*sd, az=a[1]+n0z*eo*sd, bx=b[0]+n1x*eo*sd, bz=b[1]+n1z*eo*sd, w=0.1, b0=LP.length/3;
      for(const [x,z] of [[ax+n0x*w/2,az+n0z*w/2],[ax-n0x*w/2,az-n0z*w/2],[bx+n1x*w/2,bz+n1z*w/2],[bx-n1x*w/2,bz-n1z*w/2]])LP.push(x,T.height(x,z)+0.075,z); LI.push(b0,b0+2,b0+1,b0+1,b0+2,b0+3);}}}
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(Cc,3)); g.setIndex(I); g.computeVertexNormals();
-  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4})); m.receiveShadow=true; sc.add(m);
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8})); m.receiveShadow=true; sc.add(m);
   if(LP.length){const lg=new THREE.BufferGeometry(); lg.setAttribute('position',new THREE.Float32BufferAttribute(LP,3)); lg.setIndex(LI); lg.computeVertexNormals();
-   const lm=new THREE.Mesh(lg,new THREE.MeshLambertMaterial({color:0xe9e7df,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8})); lm.receiveShadow=true; sc.add(lm);}}
+   const lm=new THREE.Mesh(lg,new THREE.MeshLambertMaterial({color:0xe9e7df,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-16})); lm.receiveShadow=true; sc.add(lm);}}
  // windsocks beside both runway thresholds: they swing to the wind and fill with its speed (full at 15 kn)
  if(W.afb&&W.afb.r){const r=W.afb.r; G.socks=[]; for(const u of [-1450,1450]){const x=r.cx+u*r.c-110*r.s, z=r.cz+u*r.s+110*r.c, y=T.height(x,z);
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,6,8),new THREE.MeshLambertMaterial({color:0xdddddd})); pole.position.set(x,y+3,z); sc.add(pole);
@@ -275,11 +275,11 @@ function buildGenWorld(sc0,patches,groundCol){const W=T.W, G={rotors:[],lights:[
    const pg=new THREE.BufferGeometry(); pg.setAttribute('position',new THREE.Float32BufferAttribute([x,y+0.3,z],3)); const pt=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffffff,size:4.5,sizeAttenuation:false,fog:false})); pt.frustumCulled=false; sc.add(pt);
    G.papi.push({x,y,z,ang:ang*Math.PI/180,box,pt,sg,c:r.c,s:r.s});});
   const mg=new THREE.BufferGeometry(); mg.setAttribute('position',new THREE.Float32BufferAttribute(MP,3)); mg.setIndex(MI); mg.computeVertexNormals();
-  const mm=new THREE.Mesh(mg,new THREE.MeshLambertMaterial({color:0xecebe4,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-10})); mm.receiveShadow=true; sc.add(mm);};
+  const mm=new THREE.Mesh(mg,new THREE.MeshLambertMaterial({color:0xecebe4,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-20})); mm.receiveShadow=true; sc.add(mm);};
  if(W.afb&&W.afb.r)runwayMarks(W.afb.r,1600,23,400);
  runwayMarks({cx:930,cz:0,c:0,s:1},980,15,300);   // the desert airstrip in the test area
  // paved areas (runway, taxiways, apron, forecourts)
- for(const r of W.paved){const g=new THREE.PlaneGeometry(r.hu*2,r.hv*2); g.rotateX(-Math.PI/2); const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x3b3e42,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
+ for(const r of W.paved){const g=new THREE.PlaneGeometry(r.hu*2,r.hv*2); g.rotateX(-Math.PI/2); const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x3b3e42,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}));
   m.position.set(r.cx,T.height(r.cx,r.cz)+0.05,r.cz); m.rotation.y=-r.a; m.receiveShadow=true; sc.add(m);}
  // buildings and structures: one instanced mesh per shape
  const GEO={box:new THREE.BoxGeometry(1,1,1).translate(0,0.5,0), cyl:new THREE.CylinderGeometry(1,1,1,16).translate(0,0.5,0), frustum:new THREE.CylinderGeometry(0.55,1,1,12).translate(0,0.5,0),
@@ -365,7 +365,7 @@ var SKID; const SKN=3000;
 function skidInit(){if(!R||SKID)return; const P=new Float32Array(SKN*4*3), C=new Float32Array(SKN*4*4), I=new Uint32Array(SKN*6);
  for(let q=0;q<SKN;q++){const b=q*4; I.set([b,b+2,b+1,b+1,b+2,b+3],q*6);}
  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(P,3)); g.setAttribute('color',new THREE.BufferAttribute(C,4)); g.setIndex(new THREE.BufferAttribute(I,1));
- const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-12}));
+ const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-24}));
  m.frustumCulled=false; m.renderOrder=1; R.scene.add(m); SKID={g,P,C,n:0,last:{},dirty:false};}
 function skidAdd(id,x,z,w,a){if(!SKID)return; const L=SKID.last[id]; SKID.last[id]={x,z,t:performance.now()};
  if(!L||a<=0)return; const dx=x-L.x, dz=z-L.z, d=Math.hypot(dx,dz); if(d<0.25){SKID.last[id]=L; return;} if(d>3)return;
@@ -440,8 +440,15 @@ function camera(dt){const c=R.cam, car=veh.car, p=new THREE.Vector3(...veh.p), e
  // smooth the offset from the vehicle, not the world position: a world-space lag puts the camera v/4 behind (50 m at 400 kn)
  pos.sub(p); look.sub(p); if(camSnap){camOff.copy(pos);lookOff.copy(look);camSnap=false;} else {camOff.lerp(pos,k);lookOff.lerp(look,k);} camPos.copy(p).add(camOff); camLook.copy(p).add(lookOff); {const gy2=T.height(camPos.x,camPos.z)+0.4; if(camPos.y<gy2)camPos.y=gy2;}
  c.position.copy(camPos); c.up.set(0,1,0); if(S.cam==='cockpit'){c.up.set(ey[0],ey[1],ey[2]);} c.lookAt(camLook);
- c.fov=S.cam==='cockpit'?70:58; if(KIND==='plane'&&c.far<20000){c.far=20000; if(R.scene.fog){R.scene.fog.near=900; R.scene.fog.far=7500;}} if(KIND!=='plane'&&c.far<6000){c.far=6000; if(R.scene.fog){R.scene.fog.near=300; R.scene.fog.far=2600;}} c.updateProjectionMatrix();
- const so=SUNOFF; R.sun.position.set(p.x+so[0],p.y+so[1],p.z+so[2]); R.sun.target.position.copy(p);}
+ // depth precision: the near plane decides it (it falls as near/z²), so keep near as far out as the view allows and far no
+ // further than the fog hides. With near 0.05 m and far 20 km, two surfaces 5 cm apart fought for the same pixel beyond
+ // about 100 m, which showed as flickering roads, markings and paving.
+ const cd=camPos.distanceTo(p); c.near=S.cam==='cockpit'?0.12:Math.min(1.5,Math.max(0.12,cd*0.08));
+ c.fov=S.cam==='cockpit'?70:58; if(KIND==='plane'){c.far=11000; if(R.scene.fog&&R.scene.fog.far<7500){R.scene.fog.near=900; R.scene.fog.far=7500;}} else {c.far=3600; if(R.scene.fog&&R.scene.fog.far<2600){R.scene.fog.near=300; R.scene.fog.far=2600;}} c.updateProjectionMatrix();
+ // the shadow camera follows the vehicle in whole shadow-map texels, so shadow edges do not crawl as it moves
+ const so=SUNOFF, sl=Math.hypot(so[0],so[1],so[2]), d=[-so[0]/sl,-so[1]/sl,-so[2]/sl], rgt=[d[2],0,-d[0]], rl=Math.hypot(rgt[0],rgt[2])||1; rgt[0]/=rl; rgt[2]/=rl;
+ const upL=[rgt[1]*d[2]-rgt[2]*d[1],rgt[2]*d[0]-rgt[0]*d[2],rgt[0]*d[1]-rgt[1]*d[0]], tx=36/2048, a1=p.x*rgt[0]+p.z*rgt[2], a2=p.x*upL[0]+p.y*upL[1]+p.z*upL[2], e1=Math.round(a1/tx)*tx-a1, e2=Math.round(a2/tx)*tx-a2;
+ const sp=p.clone().add(new THREE.Vector3(rgt[0]*e1+upL[0]*e2,upL[1]*e2,rgt[2]*e1+upL[2]*e2)); R.sun.position.set(sp.x+so[0],sp.y+so[1],sp.z+so[2]); R.sun.target.position.copy(sp);}
 // ---------- side panel ----------
 const toggle=(id,key,on,off,cb)=>{const b=$(id);const sync=()=>{b.setAttribute('aria-pressed',String(!!S[key]));b.textContent=S[key]?on:off;};sync();b.onclick=()=>{S[key]=!S[key];sync();save();cb&&cb();};};
 toggle('abs','abs','ABS on','ABS off',()=>veh.abs=S.abs); toggle('tc','tc','Traction control on','Traction control off',()=>{veh.tc=S.tc; if(ride)ride.aw=S.tc;});
