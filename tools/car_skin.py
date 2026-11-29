@@ -77,7 +77,7 @@ CARS = {
     'gt3': dict(file='2023_porsche_911_gt3_r_rennsport.glb', up=1, fwd=2, lat=0, wheel=lambda m: 'wheel1a' in m.lower(),
                 cls=cls_porsche, game=dict(xF=1.5224, xR=-0.9376, h=0.44, rt=0.36, track=1.595, tyre_w=0.27),
                 # the race car's wing is merged into its body mesh: cut it out by a box (reference units) and build our own
-                wingbox=lambda P: (P[:, 1] > 0.0096) & (P[:, 2] < -0.0183)),
+                wingbox=lambda P: (P[:, 1] > 0.0096) & (P[:, 2] < -0.0183), ns=300, nj=73, smooth=2, glass_close=2),
     'vy': dict(file='holden_adventra_lx6_vz_2005.glb', up=2, fwd=1, lat=0, wheel=lambda m: m.lower() == 'tire', cls=cls_adventra,
                game=dict(xF=1.3738, xR=-1.5662, h=0.56, rt=0.33, track=1.575, tyre_w=0.23), wingbox=None, paint_cladding=True),
 }
@@ -124,7 +124,7 @@ def measure(key, ref_dir):
             if wb.any(): wing.append(G[wb]); G = G[~wb]; front = front[~wb]
         lab = np.where(front, C['cls'](p['mat'], 0, True), C['cls'](p['mat'], 0, False))
         tris.append(G); cls.append(lab)
-    info['game'] = g; info['opts'] = {k: C.get(k) for k in ('paint_cladding',)}
+    info['game'] = g; info['opts'] = {k: C.get(k) for k in ('paint_cladding', 'glass_close')}
     return np.concatenate(tris), np.concatenate(cls), (np.concatenate(wing) if wing else None), info
 
 
@@ -144,106 +144,118 @@ def sections(T, L, ns=220, nk=72):
     return out
 
 
-def loft(secs, nk=72, med=13, game=None):
-    ns = len(secs); B = np.zeros(ns); Tp = np.zeros(ns); Wd = np.full((ns, nk), np.nan)
+def rings_polar(secs, nj=49, med=13, smooth=1, game=None):
+    """Each section traced all the way round its centre: for each direction, the outermost measured point. Directions are spread
+    on an ellipse of the section's own width and height, so the spacing is even on a wide, low car. Returns points (ns, ring, 3)."""
+    ns = len(secs); Bc = np.full(ns, np.nan); Tc = np.full(ns, np.nan); Wc = np.full(ns, np.nan)
     for i, (xs, Q, _) in enumerate(secs):
-        if len(Q) < 4: B[i] = Tp[i] = np.nan; continue
-        B[i], Tp[i] = Q[:, 0].min(), Q[:, 0].max()
-    ok = ~np.isnan(B); idx = np.arange(ns)
-    B = np.interp(idx, idx[ok], B[ok]); Tp = np.interp(idx, idx[ok], Tp[ok])
-    # heights: denser near the roof and the floor
-    U = 0.5 - 0.5 * np.cos(np.pi * np.linspace(0, 1, nk))
-    for i, (xs, Q, _) in enumerate(secs):
-        if len(Q) < 4: continue
-        Y = B[i] + U * (Tp[i] - B[i]); dh = max(0.012, 0.8 * (Tp[i] - B[i]) / nk)
-        for k, y in enumerate(Y):
-            m = np.abs(Q[:, 0] - y) < dh
-            if m.any(): Wd[i, k] = Q[m, 1].max()
-        good = ~np.isnan(Wd[i])
-        if good.any(): Wd[i] = np.interp(np.arange(nk), np.arange(nk)[good], Wd[i, good])
-    for k in range(nk):
-        good = ~np.isnan(Wd[:, k]); Wd[:, k] = np.interp(idx, idx[good], Wd[good, k]) if good.any() else 0
-    # mirrors, aerials and other short features: a running median along the car, then a light blur
+        if len(Q) >= 6: Bc[i], Tc[i] = np.percentile(Q[:, 0], 0.5), np.percentile(Q[:, 0], 99.5); Wc[i] = np.percentile(Q[:, 1], 99)
+    idx = np.arange(ns); ok = ~np.isnan(Bc)
+    Bc, Tc, Wc = [np.interp(idx, idx[ok], a[ok]) for a in (Bc, Tc, Wc)]
     def runmed(a, w):
-        h = w // 2; p = np.pad(a, (h, h), mode='edge'); return np.array([np.median(p[i:i + w]) for i in range(len(a))])
+        h = w // 2; p = np.pad(a, (h, h), mode='edge'); return np.array([np.median(p[k:k + w]) for k in range(len(a))])
     def blur(a):
         p = np.pad(a, (1, 1), mode='edge'); return 0.25 * p[:-2] + 0.5 * p[1:-1] + 0.25 * p[2:]
-    for k in range(nk): Wd[:, k] = blur(blur(runmed(Wd[:, k], med)))
-    for i in range(ns): Wd[i] = blur(Wd[i])   # and a touch across the heights
-    B, Tp = blur(runmed(B, 5)), blur(runmed(Tp, 5))
+    Bc, Tc, Wc = [blur(runmed(a, 7)) for a in (Bc, Tc, Wc)]
+    yc = (Bc + Tc) / 2; h0 = np.maximum(0.02, (Tc - Bc) / 2); w0 = np.maximum(0.02, Wc)
+    T = -np.pi / 2 + np.pi * np.arange(nj) / (nj - 1); R = np.full((ns, nj), np.nan)
+    for i, (xs, Q, _) in enumerate(secs):
+        if len(Q) < 6: continue
+        pz = Q[:, 1] / w0[i]; py = (Q[:, 0] - yc[i]) / h0[i]; psi = np.arctan2(py, pz); r = np.hypot(pz, py)
+        for jj, t in enumerate(T):
+            m = np.abs(psi - t) < 0.75 * np.pi / (nj - 1)
+            if m.any(): R[i, jj] = r[m].max()
+        good = ~np.isnan(R[i])
+        if good.any(): R[i] = np.interp(np.arange(nj), np.arange(nj)[good], R[i, good])
+    for jj in range(nj):
+        good = ~np.isnan(R[:, jj]); R[:, jj] = np.interp(idx, idx[good], R[good, jj]) if good.any() else 1
+        R[:, jj] = runmed(R[:, jj], med)
+        for _ in range(2 * smooth): R[:, jj] = blur(R[:, jj])
+    for i in range(ns):
+        for _ in range(smooth): R[i] = blur(R[i])
+    Z = R * w0[:, None] * np.cos(T)[None]; Y = yc[:, None] + R * h0[:, None] * np.sin(T)[None]
+    # wheel arches: inside the circle round each game wheel the body steps in behind the tyre
+    X = np.array([s_[0] for s_ in secs])
     if game:
         zin = game['track'] / 2 - game['tyre_w'] / 2 - 0.035; ra = game['rt'] + 0.05; yw = game['rt'] - game['h']
-        for i, (xs, Q, _) in enumerate(secs):
-            for xa in (game['xF'], game['xR']):
-                dx = xs - xa
-                if abs(dx) >= ra: continue
-                ytop = yw + math.sqrt(ra * ra - dx * dx)
-                Y = B[i] + U * (Tp[i] - B[i])
-                for k in range(nk):
-                    if Y[k] < ytop: Wd[i, k] = min(Wd[i, k], zin + (0.02 if Y[k] > ytop - 0.03 else 0))
-                if B[i] < yw - 0.05: B[i] = max(B[i], min(ytop - 0.02, yw + 0.12))   # no floor under the tyre
-    return B, Tp, Wd, U
+        for xa in (game['xF'], game['xR']):
+            dx = X - xa; inr = np.abs(dx) < ra
+            ytop = np.where(inr, yw + np.sqrt(np.maximum(0, ra * ra - dx * dx)), -1e9)[:, None]
+            m = (Y < ytop) & (Z > zin); Z = np.where(m, zin, Z)
+    right = np.stack([np.repeat(X[:, None], nj, 1), Y, Z], -1)
+    left = right[:, -2:0:-1].copy(); left[..., 2] *= -1
+    return np.concatenate([right, left], 1), Tc
 
 
-def build_mesh(secs, B, Tp, Wd, U, opts=None):
-    ns, nk = Wd.shape; V, Lb = [], []
-    ring_n = 2 * nk + 2
+def build_mesh(secs, P0, Tp, opts=None):
+    ns, ring_n, _ = P0.shape; V = P0.reshape(-1, 3); Lb = []
     for i, (xs, Q, Ql) in enumerate(secs):
-        Y = B[i] + U * (Tp[i] - B[i]); right = [(Wd[i, k], Y[k]) for k in range(nk)]
-        ring = [(0.0, B[i])] + right + [(0.0, Tp[i])] + [(-w, y) for (w, y) in reversed(right)]
-        # class of each ring vertex: the nearest measured point at this station
-        labs = []
-        for (z, y) in ring:
+        for j in range(ring_n):
+            z, y = P0[i, j, 2], P0[i, j, 1]
             if len(Q):
-                # majority of the measured points near the vertex (the outer surface wins: points far inside don't count)
                 d = (Q[:, 0] - y) ** 2 + (Q[:, 1] - abs(z)) ** 2; r2 = max(d.min() * 4, 0.03 ** 2); near = Ql[d <= r2]
                 vals, cnt = np.unique(near, return_counts=True); lab = vals[np.argmax(cnt)]
-                # lamps are small: any lamp surface within 2.5 cm wins
                 dl = d <= 0.025 ** 2
                 for lamp in ('tail', 'head', 'ind'):
                     if (dl & (Ql == lamp)).any(): lab = lamp; break
-                if lab == 'head' and abs(z) < 0.28 * max(1e-6, Wd[i].max()): lab = 'paint'   # headlamps sit at the corners
-                labs.append(lab)
-            else: labs.append('paint')
-        for (z, y), l in zip(ring, labs): V.append((xs, y, z)); Lb.append(l)
-    V = np.array(V); Lb = np.array(Lb, dtype=object)
-    # clean up single-vertex speckles: a vertex takes its ring neighbours' class if both agree
-    Lr = Lb.reshape(ns, ring_n)
-    for _ in range(4):
-        Ln = Lr.copy()
-        for i in range(1, ns - 1):
-            for j in range(ring_n):
-                votes = {}
-                for di in (-1, 0, 1):
-                    for dj in (-1, 0, 1):
-                        if di or dj: v = Lr[i + di, (j + dj) % ring_n]; votes[v] = votes.get(v, 0) + 1
-                best = max(votes, key=votes.get)
-                if votes[best] >= 5 and best != Lr[i, j]: Ln[i, j] = best
-        Lr = Ln
-    Lb = Lr.ravel()
-    Lr2 = Lb.reshape(ns, ring_n); Vr = V.reshape(ns, ring_n, 3)
-    for i in range(ns):   # the roof is body colour (roof rails and racks read as dark otherwise)
-        top = Tp[i]; Lr2[i][(Vr[i, :, 1] > top - 0.07) & (Lr2[i] == 'trim')] = 'paint'
-    if opts and opts.get('paint_cladding'):   # bumpers and side cladding painted; a dark band low down stays
-        bot = np.percentile(V[:, 1], 1); Lr2[(Lr2 == 'trim') & (Vr[:, :, 1] > bot + 0.17) & (Vr[:, :, 1] < bot + 0.72) & ~((Vr[:, :, 0] > Vr[:, :, 0].max() - 0.35) & (np.abs(Vr[:, :, 2]) < 0.45))] = 'paint'
-    Lb = Lr2.ravel()
-    if (Lb == 'carbon').any():
-        ylow = np.percentile(V[:, 1], 2) + 0.24
-        Lb = np.where((Lb == 'carbon') & (V[:, 1] < ylow), 'trim', np.where(Lb == 'carbon', 'paint', Lb))
+                Lb.append(lab)
+            else: Lb.append('paint')
+    Lb = np.array(Lb, dtype=object)
+    from scipy import ndimage
+    Lr = Lb.reshape(ns, ring_n).copy(); Vr = P0
+    # rules on the raw classes: roof in body colour, optional painted cladding, carbon dark only low down
+    for i in range(ns): Lr[i][(Vr[i, :, 1] > Tp[i] - 0.07) & (Lr[i] == 'trim')] = 'paint'
+    if opts and opts.get('paint_cladding'):
+        bot = np.percentile(V[:, 1], 1); Lr[(Lr == 'trim') & (Vr[:, :, 1] > bot + 0.17) & (Vr[:, :, 1] < bot + 0.72) & ~((Vr[:, :, 0] > Vr[:, :, 0].max() - 0.35) & (np.abs(Vr[:, :, 2]) < 0.45))] = 'paint'
+    if (Lr == 'carbon').any():
+        ylow = np.percentile(V[:, 1], 2) + 0.24; Lr = np.where((Lr == 'carbon') & (Vr[:, :, 1] < ylow), 'trim', np.where(Lr == 'carbon', 'paint', Lr))
+    # lamps only where the surface faces forward (head) or back (tail), headlamps only at the corners
+    di = np.gradient(Vr, axis=0); dj = (np.roll(Vr, -1, 1) - np.roll(Vr, 1, 1)) / 2
+    Nv = np.cross(dj, di); Nv /= np.maximum(1e-12, np.linalg.norm(Nv, axis=2))[:, :, None]
+    out = np.einsum('ijk,ijk->ij', Nv, Vr - Vr.mean(1, keepdims=True)); Nv[out < 0] *= -1
+    zmax = np.abs(V[:, 2]).max()
+    Lr[(Lr == 'head') & ((Nv[:, :, 0] < 0.3) | (np.abs(Vr[:, :, 2]) < 0.3 * zmax))] = 'paint'
+    Lr[(Lr == 'tail') & (Nv[:, :, 0] > -0.3)] = 'paint'
+    # each class as a smooth field over the (station, ring) grid: blurring removes speckles and rounds the outlines
+    classes = sorted(set(Lr.ravel()))
+    if 'glass' in classes:   # windows are whole: close small gaps (a wiper or a badge in the measurements)
+        it = (opts or {}).get('glass_close', 0); g = Lr == 'glass'
+        if it: g = ndimage.binary_closing(g, structure=np.ones((3, 3)), iterations=it)
+        g = ndimage.binary_fill_holes(g)
+        Lr[g & (Lr != 'glass') & np.isin(Lr, ['paint', 'trim'])] = 'glass'
+    sig = {'glass': (2.2, 1.6), 'head': (1.6, 1.2), 'tail': (1.4, 1.0), 'ind': (1.0, 1.0)}
+    Mk = {c: ndimage.gaussian_filter((Lr == c).astype(float), sig.get(c, (1.4, 1.1)), mode=('nearest', 'wrap')) for c in classes}
+    pri = {'glass': 0.06, 'head': 0.05, 'tail': 0.05, 'ind': 0.05, 'paint': 0.02, 'chrome': 0.0, 'trim': 0.0}
+    S = np.stack([Mk[c] + pri.get(c, 0) for c in classes])          # small bias so ties go to glass and lamps
+    best = np.argmax(S, 0)
+    # outlines: vertices on the edge of glass or a lamp slide onto the smooth 0.5 line of that class (sub-cell accuracy)
+    P = Vr.copy(); Pn = Vr.copy()
+    def interp(fi, fj):
+        i0 = np.clip(np.floor(fi).astype(int), 0, ns - 2); ti = np.clip(fi - i0, 0, 1); j0 = np.floor(fj).astype(int); tj = fj - j0
+        a = P[i0, j0 % ring_n]; b = P[i0 + 1, j0 % ring_n]; c = P[i0, (j0 + 1) % ring_n]; d = P[i0 + 1, (j0 + 1) % ring_n]
+        ti = ti[:, None]; tj = tj[:, None]
+        return (a * (1 - ti) + b * ti) * (1 - tj) + (c * (1 - ti) + d * ti) * tj
+    for c in ('trim', 'glass', 'head', 'tail', 'ind'):
+        if c not in classes: continue
+        k = classes.index(c); others = np.max(np.delete(S, k, 0), 0); D = S[k] - others          # > 0 inside the class
+        inside = best == k
+        edge = np.zeros_like(inside)
+        for sh, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1)): edge |= inside != np.roll(inside, sh, ax)
+        edge[0] = edge[-1] = False
+        gi = np.gradient(D, axis=0); gj = (np.roll(D, -1, 1) - np.roll(D, 1, 1)) / 2; g2 = gi * gi + gj * gj + 1e-9
+        ii, jj = np.nonzero(edge)
+        oi = np.clip(-D[ii, jj] * gi[ii, jj] / g2[ii, jj], -0.5, 0.5); oj = np.clip(-D[ii, jj] * gj[ii, jj] / g2[ii, jj], -0.5, 0.5)
+        Pn[ii, jj] = interp(ii + oi, jj + oj)
+    V = Pn.reshape(-1, 3)
     F, FL = [], []
-    pri = {'carbon': 1, 'glass': 5, 'head': 4, 'tail': 4, 'ind': 4, 'chrome': 2, 'trim': 1, 'paint': 3}
+    prio = {'glass': 5, 'head': 4, 'tail': 4, 'ind': 4, 'chrome': 2, 'trim': 1, 'paint': 3}
     for i in range(ns - 1):
         for j in range(ring_n):
             a, b = i * ring_n + j, i * ring_n + (j + 1) % ring_n; c, d = b + ring_n, a + ring_n
-            q = [Lb[a], Lb[b], Lb[c], Lb[d]]; cnt = {}
-            for v in q: cnt[v] = cnt.get(v, 0) + 1
-            l = max(cnt, key=lambda v: (cnt[v], pri.get(v, 0)))
+            sc = S[:, i, j] + S[:, i + 1, j] + S[:, i, (j + 1) % ring_n] + S[:, i + 1, (j + 1) % ring_n]
+            l = classes[int(np.argmax(sc))]
             F.append((a, b, c)); F.append((a, c, d)); FL += [l, l]
-    # lamps only where the surface faces forward (head) or back (tail): their glass does not run over the bonnet or the deck
-    zmax = np.abs(V[:, 2]).max(); Fa = np.array(F); fn = np.cross(V[Fa[:, 1]] - V[Fa[:, 0]], V[Fa[:, 2]] - V[Fa[:, 0]]); fn /= np.maximum(1e-12, np.linalg.norm(fn, axis=1))[:, None]
-    for n_, l in enumerate(FL):
-        if l == 'head' and (fn[n_, 0] < 0.3 or abs(V[Fa[n_, 0], 2]) < 0.3 * zmax): FL[n_] = 'paint'
-        elif l == 'tail' and fn[n_, 0] > -0.3: FL[n_] = 'paint'
+    Lb = np.array([classes[x] for x in best.ravel()], dtype=object)
     # nose and tail caps
     for i, rev in ((0, True), (ns - 1, False)):
         ctr = len(V); V = np.vstack([V, V[i * ring_n:(i + 1) * ring_n].mean(0)]); Lb = np.append(Lb, 'trim')
@@ -251,6 +263,26 @@ def build_mesh(secs, B, Tp, Wd, U, opts=None):
             a, b = i * ring_n + j, i * ring_n + (j + 1) % ring_n
             F.append((ctr, b, a) if rev else (ctr, a, b)); FL.append(Lb[a])
     return V, np.array(F), np.array(FL, dtype=object)
+
+
+def light_bar(T, L, P0):
+    """A full-width rear light bar, if the reference has one (tail-lamp surfaces spanning most of the width): a thin strip laid
+    just behind the skin's rear face at the measured height."""
+    m = L == 'tail'
+    if not m.any(): return None
+    C = T[m].mean(1); zr = np.percentile(np.abs(C[:, 2]), 98); W = np.abs(P0[..., 2]).max()
+    if zr < 0.6 * W or (np.abs(C[:, 2]) < 0.2 * W).sum() < 5: return None
+    mid = C[np.abs(C[:, 2]) < 0.25 * W]; yb = float(np.median(mid[:, 1])); y0, y1 = yb - 0.016, yb + 0.016
+    Pf = P0.reshape(-1, 3); V, F = [], []
+    zs = np.linspace(-zr, zr, 41)
+    for z in zs:
+        for y in (y0, y1):
+            near = Pf[(np.abs(Pf[:, 1] - y) < 0.03) & (np.abs(Pf[:, 2] - z) < 0.03)]
+            x = near[:, 0].min() - 0.003 if len(near) else Pf[:, 0].min()
+            V.append((x, y, z))
+    for k in range(len(zs) - 1):
+        a = 2 * k; F.append((a, a + 2, a + 3)); F.append((a, a + 3, a + 1))
+    return np.array(V), np.array(F)
 
 
 def wing_mesh(W, xs_deck):
@@ -331,12 +363,14 @@ def smooth_normals_split(V, F, FL):
 
 def build(key, ref_dir, out_dir):
     T, L, Wg, info = measure(key, ref_dir)
-    secs = sections(T, L)
-    B, Tp, Wd, U = loft(secs, game=info['game'])
-    V, F, FL = build_mesh(secs, B, Tp, Wd, U, info['opts'])
+    C = CARS[key]; secs = sections(T, L, ns=C.get('ns', 220), nk=C.get('nk', 72))
+    P0, Tp = rings_polar(secs, nj=C.get('nj', 49), smooth=C.get('smooth', 1), game=info['game'])
+    V, F, FL = build_mesh(secs, P0, Tp, info['opts'])
+    globals()['_TL'] = (T, L)
     parts = smooth_normals_split(V, F, FL)
+    bar = light_bar(T, L, P0) if key == 'gt3' else None
+    if bar is not None: parts.append(('skin_lightbar', 'tail', bar[0], bar[1]))
     if Wg is not None and len(Wg):
-        deck = float(np.median([B[i] + 0 for i in range(len(B))]))
         xs = np.array([s[0] for s in secs]); P = Wg.reshape(-1, 3); xw = P[:, 0].mean(); i = int(np.argmin(np.abs(xs - xw)))
         Wv, Wf = wing_mesh(Wg, float(Tp[i]))
         parts.append(('skin_wing', 'trim', Wv, Wf))
