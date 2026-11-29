@@ -2,7 +2,7 @@
 import { useState, useCallback } from 'react';
 import Link from 'next/link';
 import World from './World';
-import { challengeById, isBetter } from '@/lib/game/challenges';
+import { challengeById, isBetter, medalFor, MEDALS, MEDAL_COL } from '@/lib/game/challenges';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useUser } from '@/lib/useUser';
 
@@ -27,7 +27,8 @@ export default function ChallengePlay({ id }) {
       {res && (
         <div className="ov-panel" style={{ right: 16, bottom: 16, maxWidth: 360 }} role="status">
           {res.fail ? <><b>{res.fail}</b><div>Press R to try again.</div></> : <>
-            <div style={{ fontSize: 22, fontWeight: 700 }}>{c.fmt(res.score)}</div>
+            <div style={{ fontSize: 22, fontWeight: 700 }}>{c.fmt(res.score)}{medalFor(c, res.score) && <span className="medal" style={{ background: MEDAL_COL[medalFor(c, res.score)] }}>{medalFor(c, res.score)}</span>}</div>
+            {(() => { const m = medalFor(c, res.score), i = m ? MEDALS.indexOf(m) + 1 : 0; return i < 3 ? <div style={{ opacity: 0.85, fontSize: 13 }}>{MEDALS[i][0].toUpperCase() + MEDALS[i].slice(1)} needs {c.fmt(c.medals[i])}</div> : null; })()}
             {res.pb && <div style={{ color: '#8fe39a' }}>Personal best{res.prev != null ? ` (was ${c.fmt(res.prev)})` : ''}</div>}
             <div style={{ opacity: 0.85, fontSize: 13 }}>{res.saved || (user ? '' : <><Link href="/login" style={{ color: '#fff' }}>Sign in</Link> to put results on the leaderboard.</>)}</div>
             <div style={{ marginTop: 6 }}>R tries again · <Link href="/challenges" style={{ color: '#fff' }}>All challenges</Link></div></>}

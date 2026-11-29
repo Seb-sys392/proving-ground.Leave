@@ -38,3 +38,6 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mute);font-si
 .facts div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid}
 .facts b{font:700 24px var(--display)}
 .facts span{color:var(--mute);font-size:14px}
+
+/* challenge medals */
+.medal{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;color:#1a1a1a;font:700 11px/1.6 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;vertical-align:middle}

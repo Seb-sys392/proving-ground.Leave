@@ -181,6 +181,9 @@ if(KIND==='plane'){const gl=$('gl'); if(gl){gl.style.touchAction='none'; gl.addE
  gl.addEventListener('pointermove',e=>{if(!tstick.on||e.pointerType!=='touch')return; tstick.x=Math.max(-1,Math.min(1,(e.clientX-tstick.x0)/90)); tstick.y=Math.max(-1,Math.min(1,(e.clientY-tstick.y0)/90));});
  for(const ev of ['pointerup','pointercancel'])gl.addEventListener(ev,e=>{if(e.pointerType==='touch'){tstick.on=false; tstick.x=tstick.y=0;}});}
  if($('tG'))$('tG').textContent='Thr +'; if($('tB'))$('tB').textContent='Thr −';}
+// touch buttons for the aircraft switches (gear, flaps, afterburner): small round buttons above the throttle buttons
+if(KIND==='plane'&&$('touch')){const mk=(lab,right,fn)=>{const b=document.createElement('button'); b.textContent=lab; b.style.cssText=`right:${right}px;bottom:104px;width:58px;height:58px;font:600 13px Inter,system-ui`; b.addEventListener('pointerdown',e=>{e.preventDefault(); if(ride)fn();}); $('touch').appendChild(b);};
+ mk('Gear',16,()=>{if(!(ride.onGround&&ride.ctl.gearDn))ride.ctl.gearDn=ride.ctl.gearDn?0:1;}); mk('Flaps',84,()=>{ride.ctl.flaps=!ride.ctl.flaps;}); mk('AB',152,()=>{if(ride.jet)ride.ab=!ride.ab;});}
 const touch={L:0,R:0,B:0,G:0}; for(const [id,k] of [['tL','L'],['tR','R'],['tB','B'],['tG','G']]){const b=$(id);b.addEventListener('pointerdown',e=>{touch[k]=1;try{b.setPointerCapture(e.pointerId)}catch(_){}});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>touch[k]=0);b.addEventListener('contextmenu',e=>e.preventDefault());}
 function inputs(dt){
  let tT=(keys.has('KeyW')||keys.has('ArrowUp')||touch.G)?1:0, bT=(keys.has('KeyS')||keys.has('ArrowDown')||touch.B)?1:0, sT=((keys.has('KeyD')||keys.has('ArrowRight')||touch.R)?1:0)-((keys.has('KeyA')||keys.has('ArrowLeft')||touch.L)?1:0);

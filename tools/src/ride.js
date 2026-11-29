@@ -242,7 +242,7 @@ const PLANES={
   gear:[[0.55,-0.2,0],[-0.1,-0.21,-0.3],[-0.1,-0.21,0.3]],tail:false,vr:18,len:2.0,ht:0.5,sweep:'taper',taper:0.4,swp:30,dih:0.03,cock:0.25,Mc:0.6,cdw:0.03},
  f104:{name:'Starfighter-type (J79 with reheat)',jet:{engine:'j79',n:1,inside:true},fus:'jet',tailS:0.62,finS:0.9,m:9400,S:18.2,b:6.68,c:2.91,CLa:3.4,CL0:0.04,amax:0.27,CD0:0.022,e:0.75,
   Cma:-0.5,Cmq:-22,Cmde:-1.1,Cm0:0.01,Clb:-0.05,Clp:-0.4,Clda:0.08,Clr:0.05,Cnb:0.15,Cnr:-0.5,Cndr:0.05,Cyb:-0.8,I:[12000,81000,79000],
-  gear:[[4.6,-1.6,0],[-0.55,-1.65,-1.3],[-0.55,-1.65,1.3]],tail:false,vr:92,flapCL:0.55,len:16.7,ht:4.1,sweep:'taper',taper:0.4,swp:27,dih:-0.17,wy:0.05,cock:0.27,tTail:true,Mc:0.9,cdw:0.048},
+  gear:[[4.6,-1.6,0],[-0.55,-1.65,-1.3],[-0.55,-1.65,1.3]],tail:false,vr:92,flapCL:0.55,len:16.7,ht:4.1,sweep:'taper',taper:0.4,swp:27,dih:-0.17,wy:0.05,cock:0.27,tTail:true,Mc:0.9,cdw:0.042},
  f18:{name:'Hornet-type strike fighter (2 × F404)',jet:{engine:'f404',n:2,inside:true,zs:[-0.48,0.48]},fus:'jet',fusW:1.35,tailS:0.8,finS:0.85,twin:{z:1.05,cant:0.35},lex:true,fbw:true,
   tvc:{p:0.17,y:0.17,on:false,name:'HARV paddles'},gLim:7.5,m:15000,S:37.16,b:11.43,c:3.51,CLa:4.3,CL0:0.06,amax:0.6,CD0:0.022,e:0.8,flapCL:0.45,
   Cma:-0.2,Cmq:-18,Cmde:-1.1,Cm0:0.0,Clb:-0.06,Clp:-0.55,Clda:0.1,Clr:0.06,Cnb:0.14,Cnr:-0.45,Cndr:0.07,Cyb:-0.9,I:[23000,169000,151000],
