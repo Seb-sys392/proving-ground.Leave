@@ -4,7 +4,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { MODULES } from '@/lib/learn/modules';
 import { fmtTime, CAR_NAMES } from '@/lib/game/format';
 import SignOut from '@/components/SignOut';
-import { CHALLENGES } from '@/lib/game/challenges';
+import { CHALLENGES, medalFor, MEDAL_COL } from '@/lib/game/challenges';
 
 export const metadata = { title: 'Account' };
 
@@ -33,7 +33,7 @@ export default async function Account() {
             return <p key={m.id} style={{ margin: '0 0 .6em' }}><Link href={`/learn/${m.id}`}>{m.title}</Link><br /><span className="mute">{n} of {m.lessons.length} lessons{q ? ` · last quiz ${q.score}/${q.total}` : ''}</span></p>; })}
         </div>
         <div className="card"><h3>Challenges</h3>
-          {chal?.length ? <table><tbody>{CHALLENGES.map((c) => { const r = chal.find((x) => x.challenge === c.id); return r ? <tr key={c.id}><td><Link href={`/challenge/${c.id}`}>{c.title}</Link></td><td><b>{c.fmt(r.score)}</b></td></tr> : null; })}</tbody></table> : <p className="mute">No challenge results yet. <Link href="/challenges">Try one</Link>.</p>}
+          {chal?.length ? <table><tbody>{CHALLENGES.map((c) => { const r = chal.find((x) => x.challenge === c.id); return r ? <tr key={c.id}><td><Link href={`/challenge/${c.id}`}>{c.title}</Link></td><td><b>{c.fmt(r.score)}</b>{medalFor(c, r.score) && <span className="medal" style={{ background: MEDAL_COL[medalFor(c, r.score)] }}>{medalFor(c, r.score)}</span>}</td></tr> : null; })}</tbody></table> : <p className="mute">No challenge results yet. <Link href="/challenges">Try one</Link>.</p>}
         </div>
         <div className="card"><h3>Recent races</h3>
           {races?.length ? <table><tbody>{races.map((r, i) => <tr key={i}><td>P{r.position ?? '–'}</td><td>{CAR_NAMES[r.car]}</td><td>{fmtTime(r.total_ms / 1000)}</td></tr>)}</tbody></table> : <p className="mute">No races yet.</p>}
