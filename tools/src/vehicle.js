@@ -157,6 +157,17 @@ function vehicleStep(veh,dt){
     const n=qrot(veh.q,nb).map(v=>-v); n[1]=0; const nl=Math.hypot(n[0],n[2])||1; n[0]/=nl; n[2]/=nl;   // push the body away from the trunk
     const P=bodyPt(veh,cb), vP=ptVel(veh,cb), vn=vdot(vP,n), F=Math.max(0,8*kB*pen-3*cB*vn); addF(vmul(n,F),P);
     if(vn<-2&&veh.t-(veh.tHit||0)>0.2){veh.tHit=veh.t;veh.events.push({t:veh.t,k:'crash',c:-1,a:Math.min(2,-vn/4)}); if(vn<-5&&!veh.crash)veh.crash={c:0,msg:`hit a tree at ${Math.round(-vn*3.6)} km/h`};}}}}
+ // buildings and structures: box footprints. Body corners inside a box are pushed out through the nearest face; box corners inside the body footprint too.
+  const obs=T.obstNear?T.obstNear(veh.p[0],veh.p[2]):null;
+  if(obs&&obs.length){const hL=(car.len||car.wb+1.5)/2, hW=(Math.max(car.tf,car.tr)+0.3)/2, xc=(veh.hull[0][0]+veh.hull[2][0])/2, qi=qconj(veh.q);
+   for(const o of obs){if(veh.p[1]>o.ytop+2||veh.p[1]<o.y0-4)continue;
+    for(const b of veh.hull){const P=bodyPt(veh,b); if(P[1]>o.ytop||P[1]<o.y0-0.5)continue; const dx=P[0]-o.cx, dz=P[2]-o.cz, lu=dx*o.c+dz*o.s, lv=-dx*o.s+dz*o.c, pu=o.hu-Math.abs(lu), pv=o.hv-Math.abs(lv); if(pu<=0||pv<=0)continue;
+     const n=pu<pv?[Math.sign(lu)*o.c,0,Math.sign(lu)*o.s]:[-Math.sign(lv)*o.s,0,Math.sign(lv)*o.c], pen=Math.min(pu,pv,0.5), vP=ptVel(veh,b), vn=vdot(vP,n), F=Math.max(0,8*kB*pen-3*cB*vn); addF(vmul(n,F),P);
+     if(vn<-2&&veh.t-(veh.tHit||0)>0.2){veh.tHit=veh.t;veh.events.push({t:veh.t,k:'crash',c:-1,a:Math.min(2,-vn/4)}); if(vn<-5&&!veh.crash)veh.crash={c:0,msg:`hit a building at ${Math.round(-vn*3.6)} km/h`};}}
+    for(const [su,sv] of [[1,1],[1,-1],[-1,1],[-1,-1]]){const wx=o.cx+su*o.hu*o.c-sv*o.hv*o.s, wz=o.cz+su*o.hu*o.s+sv*o.hv*o.c, rel=qrot(qi,vsub([wx,veh.p[1],wz],veh.p)), lx=rel[0]-xc, lz=rel[2];
+     const px=hL-Math.abs(lx), pz=hW-Math.abs(lz); if(px<=0||pz<=0)continue;
+     const nb=px<pz?[Math.sign(lx),0,0]:[0,0,Math.sign(lz)], pen=Math.min(px,pz,0.5), cb=px<pz?[xc+Math.sign(lx)*hL,0,lz]:[lx+xc,0,Math.sign(lz)*hW];
+     const n=qrot(veh.q,nb).map(q=>-q); n[1]=0; const nl=Math.hypot(n[0],n[2])||1; n[0]/=nl; n[2]/=nl; const P=bodyPt(veh,cb), vP=ptVel(veh,cb), vn=vdot(vP,n), F=Math.max(0,8*kB*pen-3*cB*vn); addF(vmul(n,F),P);}}}
  // ---- unsprung motion along the body's up axis (absolute velocity, so the body's own motion is accounted for) ----
  const gU=-G*ey[1];
  for(let a=0;a<2;a++){const A=veh.axles[a], c0=C[2*a], c1=C[2*a+1];

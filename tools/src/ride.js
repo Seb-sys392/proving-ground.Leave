@@ -40,13 +40,14 @@ function createBike(key,T,pos,yaw){
  const car={name:B.name,len:B.wb+0.7,ht:1.25,h:B.h,wb:B.wb,tf:0.5,tr:0.5,rt:rw,style:'bike',m};
  const k={key,B,T,E,V,m,rw,car,x:pos[0],z:pos[2],y:0,vy:0,psi:yaw||0,v:0,phi:0,dphi:0,delta:0,th:0,dth:0,gear:1,shiftT:0,air:false,crash:null,t:0,slip:0,
   ctl:{thr:0,brk:0,steer:0,hand:0,up:0,dn:0},tgtLean:0,muUse:0,front:0,rear:0};
+ {const St=BIKE_STYLE[B.style]||BIKE_STYLE.sport, dx=-0.16, dy=St.seat-rw; let t=0; while(t<2.2&&dx*Math.sin(t)+dy*Math.cos(t)>-rw+0.02)t+=0.005; k.tailStrike=t;}
  k.y=T.height(k.x,k.z); placePose(k); return k;}
-// pose: yaw, then pitch, then lean. A wheelie turns about the rear tyre contact and a stoppie about the front one,
-// so that contact point stays on the ground. Lying on its side, the bike rests on its bars, pegs and engine (about 0.3 m).
+// pose: yaw, then pitch, then lean. A wheelie turns about the rear axle and a stoppie about the front axle,
+// so the tyre stays on the ground (it rolls round under the axle). Lying on its side, the bike rests on its bars, pegs and engine (about 0.3 m).
 function placePose(k){const B=k.B, qY=qax([0,1,0],k.psi), qP=qax([0,0,1],k.th), qR=qax([1,0,0],k.phi);
  k.q=qn(qmul(qmul(qY,qP),qR)); const f=[Math.cos(k.psi),0,-Math.sin(k.psi)];
  const lie=Math.max(B.h*Math.cos(k.phi),0.38*Math.min(1,Math.abs(Math.sin(k.phi))*1.2)), p0=[k.x,k.y+lie,k.z];
- if(Math.abs(k.th)>1e-5){const q0=qn(qmul(qY,qR)), C=[k.th>0?-B.b:B.wb-B.b,-B.h,0], c0=qrot(q0,C), c1=qrot(k.q,C);   // the tyre contact before and after pitching
+ if(Math.abs(k.th)>1e-5){const q0=qn(qmul(qY,qR)), C=k.th>0?[-B.b,-B.h+k.rw,0]:[B.wb-B.b,-B.h+(BIKE_STYLE[B.style]||BIKE_STYLE.sport).rF,0], c0=qrot(q0,C), c1=qrot(k.q,C);   // the tyre contact before and after pitching
   k.p=[p0[0]+c0[0]-c1[0],p0[1]+c0[1]-c1[1],p0[2]+c0[2]-c1[2]];} else k.p=p0;
  k.vel=[f[0]*k.v,k.vy,f[2]*k.v];}
 function bikeStep(k,dt){const B=k.B, g=9.81, c=k.ctl, E=k.E, e=E.e, L=B.wb, V=k.V;
@@ -76,12 +77,16 @@ function bikeStep(k,dt){const B=k.B, g=9.81, c=k.ctl, E=k.E, e=E.e, L=B.wb, V=k.
  if(k.v<0.3&&Fx<0&&c.thr<0.05)Fx=-k.v*k.m/dt;   // brakes hold the bike at a standstill
  const ax=Fx/k.m; k.v=Math.max(0,k.v+ax*dt);
  k.muUse=Math.min(1.5,Math.hypot(ax/(mu*g),latUse)); k.slip=latUse;
- // pitch: wheelie (about the rear contact) and stoppie (about the front contact)
- // pitch about the tyre contact: inertia about the CG (about 0.12·m) plus m·d² to the contact; moment arms change as the bike rotates
- const IpR=k.m*(0.12+B.b*B.b+B.h*B.h), IpF=k.m*(0.12+(L-B.b)*(L-B.b)+B.h*B.h);
- if(k.th>=0){const arm=B.h*Math.cos(k.th)+B.b*Math.sin(k.th), Mw=(Fdrive>0?Math.min(Fdrive,mu*k.m*g):0)*arm-k.m*g*(B.b*Math.cos(k.th)-B.h*Math.sin(k.th))-(k.th>0?k.dth*k.m*0.4:0); if(k.th>0||Mw>0){k.dth+=Mw/IpR*dt; k.th+=k.dth*dt; if(k.th<0){k.th=0;k.dth=0;}}}
- if(k.th<=0){const a=-k.th, arm=B.h*Math.cos(a)+(L-B.b)*Math.sin(a), Ms=-(Fbrk>0?Math.min(Fbrk,mu*k.m*g*1.05):0)*arm+k.m*g*((L-B.b)*Math.cos(a)-B.h*Math.sin(a))-(k.th<0?k.dth*k.m*0.4:0); if(k.th<0||Ms<0){k.dth+=Ms/IpF*dt; k.th+=k.dth*dt; if(k.th>0){k.th=0;k.dth=0;}}}
- if(k.th>1.25){k.crash={msg:'Looped the wheelie'};} if(k.th<-0.9){k.crash={msg:'Went over the bars'};}
+ // pitch: the tyres are round, so a wheelie turns about the rear AXLE (the tyre rolls back under it) and a stoppie about the front axle.
+ // Moment about the axle = wheel torque reaction (F·r) + the inertial force at the CG (m·a × its height above the axle) − weight × its horizontal arm.
+ const rF=(BIKE_STYLE[B.style]||BIKE_STYLE.sport).rF, hR=B.h-k.rw, hF=B.h-rF, bF=L-B.b;
+ const IpR=k.m*(0.12+B.b*B.b+hR*hR), IpF=k.m*(0.12+bF*bF+hF*hF);
+ if(k.th>=0){const t=k.th, Fd=(Fdrive>0?Math.min(Fdrive,mu*k.m*g):0), Mw=Fd*(k.rw+hR*Math.cos(t)+B.b*Math.sin(t))-k.m*g*(B.b*Math.cos(t)-hR*Math.sin(t))-(t>0?k.dth*k.m*0.3:0);
+  if(t>0||Mw>0){k.dth+=Mw/IpR*dt; k.th+=k.dth*dt; if(k.th<0){k.th=0;k.dth=Math.max(0,-k.dth*0.15);}}}
+ if(k.th<=0){const a=-k.th, Fb=(Fbrk>0?Math.min(Fbrk,mu*k.m*g*1.05):0), Ms=-Fb*(rF+hF*Math.cos(a)+bF*Math.sin(a))+k.m*g*(bF*Math.cos(a)-hF*Math.sin(a))-(k.th<0?k.dth*k.m*0.3:0);
+  if(k.th<0||Ms<0){k.dth+=Ms/IpF*dt; k.th+=k.dth*dt; if(k.th>0){k.th=0;k.dth=0;}}}
+ if(k.th>k.tailStrike){k.crash={msg:'Looped it: the tail hit the ground'};}
+ if(-k.th>Math.atan2(bF,hF)+0.3){k.crash={msg:'Went over the bars'};}
  // ---- steering, lean and grip ----
  const maxL=Math.min(B.maxLean,Math.atan(mu*0.8))*(1-0.75*Math.min(1,c.brk));   // under braking the rider stands the bike up
  const lr=5; k.tgtLean+=Math.max(-dt*lr,Math.min(dt*lr,c.steer*maxL-k.tgtLean)); const tgt=k.tgtLean;
@@ -100,6 +105,10 @@ function bikeStep(k,dt){const B=k.B, g=9.81, c=k.ctl, E=k.E, e=E.e, L=B.wb, V=k.
  if(k.air){k.vy-=g*dt; k.y+=k.vy*dt; if(k.y<=gy){k.air=false; if(k.vy<-9)k.crash={msg:'Landed too hard'}; k.y=gy; k.vy=0;}}
  else{const prev=k.y; k.y=gy; const vyN=(gy-prev)/dt; if(vyN<k.vy-3&&k.v>6){k.air=true; k.y=prev; } k.vy=vyN; if(!k.air&&k.v>8&&k.vy>4)k.air=false;}
  if(k.air&&!k.lastAir)k.vy=Math.max(k.vy,0); k.lastAir=k.air;
+ // buildings and structures: a bike that rides into one stops there and the rider is thrown off
+ if(T.obstNear)for(const o of T.obstNear(k.x,k.z)){if(k.y>o.ytop||k.y<o.y0-3)continue; const dx=k.x-o.cx, dz=k.z-o.cz, lu=dx*o.c+dz*o.s, lv=-dx*o.s+dz*o.c, pu=o.hu+0.45-Math.abs(lu), pv=o.hv+0.45-Math.abs(lv); if(pu<=0||pv<=0)continue;
+  if(pu<pv){k.x+=Math.sign(lu)*pu*o.c; k.z+=Math.sign(lu)*pu*o.s;} else {k.x-=Math.sign(lv)*pv*o.s; k.z+=Math.sign(lv)*pv*o.c;}
+  if(k.v>3)k.crash={msg:`Hit a building at ${Math.round(k.v*3.6)} km/h`}; k.v=0;}
  placePose(k);}
 
 // ---- bike model: a real chassis layout from the bike's dimensions. Steering axis from rake and fork offset, triple clamps,
@@ -305,6 +314,11 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
  // a nose, wing tip or belly touching the ground
  const gd=Math.max(...P.gear.map(g=>-g[1])), ty=Math.max(-0.85*gd,(P.wy!=null?P.wy:-0.45)*u+P.b/2*Math.tan(P.dih||0));
  for(const bp of [[P.len*0.45,0,0],[0,ty,P.b/2],[0,ty,-P.b/2],[0,-0.8*gd,0]]){const wp=qrot(k.q,bp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]]; if(pt[1]<T.height(pt[0],pt[2])-0.05*u&&Math.hypot(...k.v)>4)k.crash={msg:bp[0]>1?(P.jet?'Nose hit the ground':'Propeller strike'):'Wing or belly hit the ground'};}
+ // buildings, masts, turbines and parked aircraft: any part of the plane inside one is a crash (a slow nudge on the ground just stops it)
+ if(T.obstNear){const pts=[[0,0,0],[P.len*0.4,0,0],[-P.len*0.55,0.3*u,0],[0,0,P.b/2],[0,0,-P.b/2]];
+  for(const o of T.obstNear(k.p[0],k.p[2]).concat(T.obstNear(k.p[0]+k.v[0]*0.1,k.p[2]+k.v[2]*0.1))){for(const bp of pts){const wp=qrot(k.q,bp), x=k.p[0]+wp[0], y=k.p[1]+wp[1], z=k.p[2]+wp[2]; if(y>o.ytop||y<o.y0-1)continue;
+   const dx=x-o.cx, dz=z-o.cz, lu=dx*o.c+dz*o.s, lv=-dx*o.s+dz*o.c; if(Math.abs(lu)>o.hu||Math.abs(lv)>o.hv)continue;
+   if(Math.hypot(...k.v)>6)k.crash={msg:'Flew into a structure'}; else {k.v=k.v.map(q=>-q*0.2);} break;}}}
  // integrate
  k.v=k.v.map((x,i)=>x+F[i]/k.m*dt); k.p=k.p.map((x,i)=>x+k.v[i]*dt);
  const Mgb=qrot(qconj(k.q),Mg), Mt=[Mb[0]+Mgb[0],Mb[1]+Mgb[1],Mb[2]+Mgb[2]];
