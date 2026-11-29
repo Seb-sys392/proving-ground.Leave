@@ -96,7 +96,8 @@ function createTerrain(opts){ opts=opts||{};
  const onPath=(P,k)=>{const a=P[k],b=P[k+1];return [a[0],a[1],Math.atan2(-(b[1]-a[1]),b[0]-a[0])];};   // yaw turns body x toward (cos, -sin)
  const SPAWN={circuit:(()=>{const k=trk.kStart-Math.round(16/trk.ds), o=-2.8, x=trk.X[k]+trk.nx[k]*o, z=trk.Z[k]+trk.nz[k]*o, b=k+4; return [x,z,Math.atan2(-(trk.Z[b]-trk.Z[k]),trk.X[b]-trk.X[k])];})(),skidpad:[-120,60-55,0],gravel:onPath(grav,3),whoops:[575,-450,-Math.PI/2],jumps:[575,10,-Math.PI/2],wash:[690,-450,-Math.PI/2],rocks:[770,-320,-Math.PI/2*0.8],runway:[930,-960,-Math.PI/2]};
  if(W){for(const p of W.prims)p.y=base(p.ax,p.az)+p.dy; for(const o of W.obst){o.y0=base(o.ax,o.az); o.ytop=o.y0+o.y1;} for(const r of W.rotors)r.y=base(r.x,r.z)+r.hub; for(const l of W.lights)l[3]=base(l[0],l[1])+l[2]; for(const p of W.parked)p.y=base(p.x,p.z); Object.assign(SPAWN,W.SPAWN);}
- const obstNear=(x,z)=>W?W.obstNear(x,z):[];
- return {W,obstNear,EXT,outer,deserty,trees,treesNear,height,normal,surface,SURF,N,S0,D,H,SF,circ,grav,Z,rk,SPAWN,base,trk,KP,kerbH};
+ const DYN=[];   // moving obstacles near the player (traffic), refreshed each frame by the world
+ const obstNear=(x,z)=>{const s=W?W.obstNear(x,z):[]; return DYN.length?s.concat(DYN):s;};
+ return {W,DYN,obstNear,EXT,outer,deserty,trees,treesNear,height,normal,surface,SURF,N,S0,D,H,SF,circ,grav,Z,rk,SPAWN,base,trk,KP,kerbH};
 }
 if(typeof module!=='undefined')module.exports={createTerrain,SURF};
