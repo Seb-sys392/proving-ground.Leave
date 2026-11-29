@@ -9,7 +9,7 @@ export default function LearnIndex() {
   return (
     <div className="wrap section">
       <h1>Learn</h1>
-      <p className="mute">Four modules. Each lesson links to the simulator where you can see the idea working. Finish a module with its quiz. Sign in to keep your progress.</p>
+      <p className="mute">Six modules. Each lesson links to the simulator where you can see the idea working. Finish a module with its quiz. Sign in to keep your progress.</p>
       <div className="grid" style={{ marginTop: 24 }}>
         {MODULES.map((m, i) => { const n = m.lessons.filter((l) => done.has(`${m.id}/${l.id}`)).length;
           return (

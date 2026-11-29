@@ -64,3 +64,26 @@ export function BeamStress() {
     <Slider label="Outer diameter D" v={D} set={setD} min={10} max={60} step={0.5} unit=" mm" /><Slider label="Wall thickness" v={wall} set={setWall} min={0.7} max={6} step={0.1} unit=" mm" />
     <Slider label="Yield strength" v={Sy} set={setSy} min={200} max={900} step={5} unit=" MPa" /></Box>;
 }
+
+/** Lift coefficient against angle of attack with a stall, and the lift at a chosen speed and wing area. */
+export function LiftCurve() {
+  const [aoa, setA] = useState(8), [v, setV] = useState(60), [S, setS] = useState(22.5), [m, setM] = useState(2700);
+  const CLa = 4.6, CL0 = 0.12, as = 15.5, cl = (a) => { const r = a * Math.PI / 180, lin = CL0 + CLa * r, mx = CL0 + CLa * as * Math.PI / 180; if (a <= as) return lin; const t = Math.min(1, (a - as) / 4.6); return (1 - t) * mx + t * 1.05 * Math.sin(2 * r); };
+  const pts = Array.from({ length: 121 }, (_, i) => { const a = -4 + i * 0.25; return [a, cl(a)]; });
+  const CL = cl(aoa), L = 0.5 * 1.225 * v * v * S * CL, W = m * 9.81, n = L / W, vs = Math.sqrt(2 * W / (1.225 * S * cl(as)));
+  return <Box><Plot series={[{ pts, col: '#2f7fd8' }]} xr={[-4, 26]} yr={[-0.2, 1.6]} xl="angle of attack α (°)" yl="lift coefficient CL" marks={[[aoa, CL, aoa > as ? '#e8251a' : '#fff', aoa > as ? 'stalled' : `CL ${CL.toFixed(2)}`], [as, cl(as), '#e8a317', 'CL max']]} />
+    <span className="mute" style={{ fontSize: 14 }}>Lift L = ½ρV²·S·CL = <b style={{ color: 'var(--ink)' }}>{(L / 1000).toFixed(1)} kN</b>. Weight {(W / 1000).toFixed(1)} kN, so the load factor is <b style={{ color: n > 1 ? 'var(--amber)' : 'var(--ink)' }}>{n.toFixed(2)} g</b>. Stall speed in level flight: <b style={{ color: 'var(--ink)' }}>{vs.toFixed(0)} m/s ({(vs / 0.5144).toFixed(0)} kn)</b>.</span>
+    <Slider label="Angle of attack" v={aoa} set={setA} min={-4} max={26} step={0.5} unit="°" /><Slider label="Airspeed" v={v} set={setV} min={20} max={160} step={1} unit=" m/s" />
+    <Slider label="Wing area" v={S} set={setS} min={1} max={125} step={0.5} unit=" m²" /><Slider label="Mass" v={m} set={setM} min={10} max={65000} step={10} unit=" kg" /></Box>;
+}
+
+/** Motorcycle lean angle in a steady turn, and the wheelie balance angle. */
+export function LeanAngle() {
+  const [v, setV] = useState(80), [r, setR] = useState(60), [mu, setMu] = useState(1.2), [b, setB] = useState(0.69), [h, setH] = useState(0.66), [rw, setRw] = useState(0.31);
+  const vm = v / 3.6, a = vm * vm / r, phi = Math.atan(a / 9.81) * 57.3, lim = Math.atan(mu) * 57.3, vmax = Math.sqrt(mu * 9.81 * r) * 3.6, bal = Math.atan2(b, h - rw) * 57.3;
+  const pts = Array.from({ length: 61 }, (_, i) => { const s = 10 + i * 4, q = (s / 3.6) ** 2 / r; return [s, Math.atan(q / 9.81) * 57.3]; });
+  return <Box><Plot series={[{ pts, col: '#e8a317' }, { pts: [[10, lim], [250, lim]], col: '#e8251a' }]} xr={[10, 250]} yr={[0, 80]} xl="speed (km/h)" yl="lean angle (°)" marks={[[v, Math.min(80, phi), phi > lim ? '#e8251a' : '#fff', phi > lim ? 'low-side' : `${phi.toFixed(0)}°`]]} />
+    <span className="mute" style={{ fontSize: 14 }}>tan φ = v² ÷ (g·r). At {v} km/h on a {r} m radius the bike leans <b style={{ color: 'var(--ink)' }}>{phi.toFixed(1)}°</b> (lateral {(a / 9.81).toFixed(2)} g). The red line is the grip limit atan μ = {lim.toFixed(0)}°: the fastest this corner can be taken is <b style={{ color: 'var(--ink)' }}>{vmax.toFixed(0)} km/h</b>. Wheelie balance point: atan(b ÷ (h − r)) = <b style={{ color: 'var(--ink)' }}>{bal.toFixed(0)}°</b>.</span>
+    <Slider label="Speed" v={v} set={setV} min={10} max={250} step={1} unit=" km/h" /><Slider label="Corner radius" v={r} set={setR} min={10} max={300} step={1} unit=" m" /><Slider label="Tyre friction μ" v={mu} set={setMu} min={0.3} max={1.6} step={0.05} unit="" />
+    <Slider label="CG to rear axle b" v={b} set={setB} min={0.5} max={0.9} step={0.01} unit=" m" /><Slider label="CG height h" v={h} set={setH} min={0.45} max={0.85} step={0.01} unit=" m" /><Slider label="Rear tyre radius" v={rw} set={setRw} min={0.25} max={0.36} step={0.005} unit=" m" /></Box>;
+}

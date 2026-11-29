@@ -4,9 +4,9 @@ import { motion } from 'motion/react';
 import { moduleById } from '@/lib/learn/modules';
 import { useProgress } from '@/lib/useProgress';
 import EngineViewer from './EngineViewer';
-import { MagicFormula, DamperCurve, LoadTransfer, BeamStress } from './widgets';
+import { MagicFormula, DamperCurve, LoadTransfer, BeamStress, LiftCurve, LeanAngle } from './widgets';
 
-const W = { engine: (b) => <EngineViewer engine={b.engine} rpm={b.rpm} slow={b.slow} />, mf: () => <MagicFormula />, damper: () => <DamperCurve />, transfer: () => <LoadTransfer />, beam: () => <BeamStress /> };
+const W = { lift: () => <LiftCurve />, lean: () => <LeanAngle />, engine: (b) => <EngineViewer engine={b.engine} rpm={b.rpm} slow={b.slow} />, mf: () => <MagicFormula />, damper: () => <DamperCurve />, transfer: () => <LoadTransfer />, beam: () => <BeamStress /> };
 
 export default function LessonPage({ module, lesson }) {
   const m = moduleById(module), i = m.lessons.findIndex((l) => l.id === lesson), l = m.lessons[i], next = m.lessons[i + 1];

@@ -13,7 +13,7 @@ export default async function Leaderboard({ searchParams }) {
   return (
     <div className="wrap section">
       <h1>Leaderboard</h1>
-      <p className="mute">Best valid lap per driver on the circuit. A lap is invalid when all four wheels leave the asphalt and kerbs.</p>
+      <p className="mute">Best valid lap per driver on the circuit. A lap is invalid when all four wheels leave the asphalt and kerbs. Challenge results are on the <Link href="/challenges">challenges page</Link>.</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '0 0 16px' }}>
         {Object.entries(CAR_NAMES).map(([k, n]) => <Link key={k} href={`/leaderboard?car=${k}`} className={`btn ${k === car ? 'red' : ''}`}>{n}</Link>)}
       </div>

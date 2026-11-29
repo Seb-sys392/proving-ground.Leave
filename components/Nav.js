@@ -1,19 +1,26 @@
 'use client';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/lib/useUser';
 
-const LINKS = [['/learn', 'Learn'], ['/drive', 'Drive'], ['/ride', 'Ride'], ['/fly', 'Fly'], ['/garage', 'Garage'], ['/race', 'Race'], ['/leaderboard', 'Leaderboard'], ['/lab', 'Suspension lab'], ['/engine', 'Engine lab']];
+const LINKS = [['/play', 'Play'], ['/challenges', 'Challenges'], ['/garage', 'Garage'], ['/race', 'Race'], ['/leaderboard', 'Leaderboard'], ['/learn', 'Learn'], ['/lab', 'Suspension lab'], ['/engine', 'Engine lab']];
+const PLAY = ['/play', '/drive', '/ride', '/fly'];
 
 export default function Nav() {
-  const path = usePathname(), { user, profile } = useUser();
+  const path = usePathname(), { user, profile } = useUser(), [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  const cur = (h) => (h === '/play' ? PLAY.some((p) => path.startsWith(p)) : path.startsWith(h));
   return (
     <nav className="nav" aria-label="Main">
       <div className="wrap">
         <Link href="/" className="brand"><i />Proving Ground</Link>
-        {LINKS.map(([h, t]) => <Link key={h} href={h} className="l" aria-current={path.startsWith(h) ? 'page' : undefined}>{t}</Link>)}
-        {user ? <Link href="/account" className="btn" style={{ minHeight: 36 }}>{profile?.display_name || 'Account'}</Link>
-              : <Link href="/login" className="btn red" style={{ minHeight: 36 }}>Sign in</Link>}
+        <button className="menu-btn" aria-expanded={open} aria-controls="navlinks" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Menu'}</button>
+        <div id="navlinks" className={`links${open ? ' open' : ''}`}>
+          {LINKS.map(([h, t]) => <Link key={h} href={h} className="l" aria-current={cur(h) ? 'page' : undefined}>{t}</Link>)}
+          {user ? <Link href="/account" className="btn" style={{ minHeight: 36 }}>{profile?.display_name || 'Account'}</Link>
+                : <Link href="/login" className="btn red" style={{ minHeight: 36 }}>Sign in</Link>}
+        </div>
       </div>
     </nav>
   );

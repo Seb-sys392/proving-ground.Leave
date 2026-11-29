@@ -1,17 +1,23 @@
 import Link from 'next/link';
 import Hero from '@/components/Hero';
 
+const FACTS = [['3 + your builds', 'cars and trucks'], ['6', 'motorcycles'], ['7', 'aircraft, piston to Mach 2'], ['16 km', 'generated world'], ['8', 'challenges'], ['31', 'engines in the engine lab']];
+
 export default function Home() {
   const tiles = [
-    ['/drive', 'Drive', 'Open world on real physics: circuit, gravel stage, skid pad and desert whoops. GT3, VY Berlina, Trophy Truck.'],
-    ['/race', 'Race', 'Time trials against your best ghost and the leaderboard, or live races with friends in a room.'],
+    ['/play', 'Play', 'Drive, ride or fly in an open world: a 2 km test area with a circuit and off-road stages, then towns, roads, wind farms and an air force base, generated from a seed.'],
+    ['/challenges', 'Challenges', 'Quarter mile, desert jump, longest wheelie, runway top speed, a Spitfire and an airliner landing, time to 10,000 m and a Mach 2 dash.'],
     ['/garage', 'Garage', 'Build a car: rebuild the engine, write its fuel and ignition maps, set gearing and suspension, then run it on the dyno.'],
-    ['/learn', 'Learn', 'Engines, suspension and dampers, tyres and vehicle dynamics, and the engineering maths behind them. Quizzes save your progress.'],
-    ['/lab', 'Suspension lab', 'Every linkage and bypass shock on a test rig: 25 vehicles, valve clicks you can hear.'],
+    ['/race', 'Race', 'Time trials against your best ghost and the leaderboard, or live races with friends in a room.'],
+    ['/learn', 'Learn', 'Engines, suspension and dampers, tyres and dynamics, structures, motorcycles and flight. Lessons link into the simulator; quizzes save your progress.'],
+    ['/lab', 'Labs', 'The suspension lab puts every linkage and bypass shock on a test rig; the engine lab runs 31 engines, from a two-stroke to a Merlin and a CFM56.'],
   ];
   return (
     <>
       <Hero />
+      <section className="section" style={{ paddingTop: 28, paddingBottom: 0 }}><div className="wrap facts">
+        {FACTS.map(([n, t]) => <div key={t}><b>{n}</b><span>{t}</span></div>)}
+      </div></section>
       <section className="section"><div className="wrap grid">
         {tiles.map(([h, t, d]) => (
           <Link key={h} href={h} className="card" style={{ textDecoration: 'none' }}>

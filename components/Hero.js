@@ -9,10 +9,11 @@ export default function Hero() {
       <div className="wrap" style={{ display: 'grid', gap: 28, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))', alignItems: 'center' }}>
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
           <span className="tag">Real physics in the browser</span>
-          <h1 style={{ marginTop: 14 }}>Learn how cars work by driving them.</h1>
-          <p className="mute" style={{ fontSize: 18 }}>Every engine fires on its real firing order. Every shock has shims, bypass tubes and check valves. Every tyre runs the Magic Formula. Drive it, race it, then learn why it does what it does.</p>
+          <h1 style={{ marginTop: 14 }}>Learn how machines work by driving, riding and flying them.</h1>
+          <p className="mute" style={{ fontSize: 18 }}>Every engine fires on its real firing order. Every shock has shims, bypass tubes and check valves. Every tyre runs the Magic Formula, every bike leans on real balance, and every jet engine spools through a real Brayton cycle. Use it, race it, then learn why it does what it does.</p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <Link href="/drive" className="btn red">Start driving</Link>
+            <Link href="/play" className="btn red">Play</Link>
+            <Link href="/challenges" className="btn">Challenges</Link>
             <Link href="/learn" className="btn">Start learning</Link>
           </div>
         </motion.div>
