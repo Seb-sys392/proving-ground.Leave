@@ -5,7 +5,7 @@ Drive, ride, fly, race and learn engineering on real physics, in the browser.
 - **Play** (`/play`) – one open world for every mode: a 2 km test area (circuit with raised kerbs, gravel stage, skid pad, desert whoops, jumps, rocks, airstrip) inside a 16 km world generated from a seed: cities, towns, villages, desert outposts, mountain hamlets, farms, factories, wind farms, radio masts, roads and an air force base. M shows the map, N makes a new world, O changes the time of day (midday to night, with street, runway and vehicle lights), H shows the controls.
   - **Drive** – Porsche 911 GT3, Holden VY Berlina wagon, Trophy Truck, plus garage builds. The frame is a soft body: it dents, buckles and stays bent in a crash; the wheels move with their mounts (a crushed nose pushes the front wheels back and splays them) and the car pulls (R repairs it).
   - **Ride** – six motorcycles on engine-lab engines; lean balance with a countersteering rider, friction-circle grip, wheelies and stoppies about the axles.
-  - **Fly** – soft-body airframes that crumple where they hit; retractable gear (G) on every aircraft; Spitfire, radial trainer, RC jet (JetCat P100), Starfighter (J79), Hornet (2 × F404) and Raptor (2 × F119) with fly-by-wire and thrust vectoring, and a twin-jet airliner. Jet engines run the engine lab's gas-turbine model; pilots grey out and can G-LOC; loud cockpit warnings.
+  - **Fly** – soft-body airframes that crumple where they hit; retractable gear (G) on every aircraft; Blender-modelled skins over the structure ("see-through" shows the frame); cockpits with live instruments — round gauges, a reflector sight, MFDs with a conformal HUD, airliner PFD/ND/EICAS and an FPV display for the RC jet (drag to look around); Spitfire, radial trainer, RC jet (JetCat P100), Starfighter (J79), Hornet (2 × F404) and Raptor (2 × F119) with fly-by-wire and thrust vectoring, and a twin-jet airliner. Jet engines run the engine lab's gas-turbine model; pilots grey out and can G-LOC; loud cockpit warnings.
 - **Challenges** (`/challenges`) – quarter mile, desert jumps (truck and motocross), gravel stage, enduro stage, longest wheelie, runway top speed, Spitfire, airliner and crosswind landings, low-level gates, time to 10,000 m, Mach 2 dash; personal bests and an online board.
 - **Garage** – rebuild an engine, write its fuel and ignition maps, set gearing and suspension, run it on the dyno, then drive it.
 - **Race** – time trials with lap timing, splits, track limits, personal-best ghosts and a leaderboard; live multiplayer rooms over Supabase Realtime.
@@ -26,6 +26,16 @@ Edit files in `tools/src`, then run the generator. Do not edit `lib/sim/core.js`
 The world seed is kept per browser in free play (`?seed=` picks one); every other mode uses seed 1.
 Hooks: `onTick(lapInfo)`, `onLap(lap)`, `onFinish(result)`, `onChallenge(result)`, `onSpawn`, `onBegin`, `onSettings`.
 The returned API adds remote and ghost cars (`addOther`, `pushState`, `removeOther`), `snapshot()`, `freeze()`, `release()`, `respawn(slot)`, `setCar(key)`.
+
+### 3D models made in Blender
+
+`public/models/engines/*.glb` (closed engines) and `public/models/aircraft/*.glb` (aircraft skins) are generated, not drawn by hand.
+`tools/blender_engines.py` builds the engines from the game's engine geometry. `tools/blender_aircraft.py` lofts each aircraft skin over
+`tools/aircraft_geo.json`, the shape the game exports from its own airframe numbers (fuselage sections, wing stations, tail, fins).
+Control surfaces are separate nodes (`ctl_ail_L/R`, `ctl_elev`, `ctl_rud_N`, `ctl_flap_L/R`) that the game hangs on its hinges; the
+skin bends with the soft-body frame. In Blender: `exec(open('tools/blender_aircraft.py').read(), ns)`, then
+`ns['build_all'](json.load(open('tools/aircraft_geo.json')), 'aircraft')`. Cockpits (instruments, HUD, FPV display) are drawn live in
+`tools/src/cockpit.js`.
 
 ## Multiplayer model
 

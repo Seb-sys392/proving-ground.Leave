@@ -3,7 +3,7 @@
 Run after editing anything in tools/src:  python3 tools/gen-core.py"""
 import re, os
 here=os.path.dirname(os.path.abspath(__file__)); src=os.path.join(here,'src')
-CORE=['model.js','enginecore.js','engmaps.js','worldgen.js','terrain.js','vehicle.js','engine3d.js','englab.js','custom.js','jetlab.js','ride.js','frame3d.js','car3d.js','synth.js','engsynth.js']
+CORE=['model.js','enginecore.js','engmaps.js','worldgen.js','terrain.js','vehicle.js','engine3d.js','englab.js','custom.js','jetlab.js','ride.js','cockpit.js','frame3d.js','car3d.js','synth.js','engsynth.js']
 strip=lambda t: re.sub(r"\nif\(typeof module!=='undefined'\)module\.exports=\{[^}]*\};?","",'\n'+t)
 def ctl(name,file):
     body=open(os.path.join(src,file)).read()
