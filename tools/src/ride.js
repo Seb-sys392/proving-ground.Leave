@@ -263,10 +263,11 @@ function createPlane(key,T,pos,yaw,air){
  else {const ek=registerLabEngine(P.engine); E=createEngine(ek); L=LAB.ENGINES[P.engine];}
  const car={name:P.name,len:P.len,ht:P.ht,h:1.9*u,wb:4*u,tf:2*u,tr:2*u,rt:0.35*u,style:'plane',m:P.m};
  const k={key,P,T,E,jet,car,u,m:P.m,p:[pos[0],0,pos[2]],v:[0,0,0],q:qax([0,1,0],yaw||0),w:[0,0,0],t:0,ctl:{thr:0,brk:0,steer:0,hand:0,pitch:0,roll:0,yaw:0,up:0,dn:0},
-  lever:air?0.8:0,ab:false,de:0,da:0,dr:0,alpha:0,beta:0,V:0,M:0,stall:false,onGround:true,crash:null,gearF:P.gear.map(()=>0),propA:0,speed:0,gear:1,rpm:0,thrust:0,power:0};
+  lever:air?0.8:0,ab:false,de:0,da:0,dr:0,alpha:0,beta:0,V:0,M:0,stall:false,onGround:true,crash:null,gearF:P.gear.map(()=>0),gearPos:air?0:1,propA:0,speed:0,gear:1,rpm:0,thrust:0,power:0};
  const h=T.height(pos[0],pos[2]);
  if(air){k.p[1]=h+(P.jet&&P.m>5000?3000:600); const f=qrot(k.q,[1,0,0]), v0=P.jet?(P.m>30000?180:P.m>5000?220:45):95; k.v=f.map(x=>x*v0); k.onGround=false; if(!P.jet)E.w=P.gov*Math.PI/30;}
  else{const gy=Math.max(...P.gear.map(g=>-g[1])); const pitch=P.tail?Math.atan2(P.gear[0][1]-P.gear[2][1],P.gear[0][0]-P.gear[2][0]):0; k.q=qmul(qax([0,1,0],yaw||0),qax([0,0,1],-pitch)); k.p[1]=h+gy+0.02;}
+ k.ctl.gearDn=air?0:1; k.vle=P.vle||(P.m<50?40:P.jet?(P.m>30000?139:132):72); k.gearT=P.m<50?1.5:P.m>30000?10:P.jet?6:8;
  k.vel=k.v; return k;}
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+=dt;
@@ -288,7 +289,7 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
  const sb=Math.min(1,Math.max(0,(Math.abs(a)-as)/0.08)); let CL=Math.abs(a)<as?lin:(1-sb)*Math.sign(a)*CLmax+sb*post; k.stall=Math.abs(a)>as;
  CL+=c.flaps?(P.flapCL||0.35):0;
  const mw=M<P.Mc?0:M<1.1?Math.pow((M-P.Mc)/(1.1-P.Mc),2):1-0.3*Math.min(1,(M-1.1)/0.9);   // wave drag: rises past the critical Mach number, peaks just above Mach 1
- const CD=P.CD0+P.cdw*mw+(c.flaps?0.03:0)+CL*CL/(Math.PI*(P.b*P.b/P.S)*P.e)+(k.stall?0.6*Math.sin(Math.abs(a)):0)+(c.brk>0.5&&P.jet&&!k.onGround?0.04:0);
+ const CD=P.CD0+P.cdw*mw+(c.flaps?0.03:0)+0.02*k.gearPos+CL*CL/(Math.PI*(P.b*P.b/P.S)*P.e)+(k.stall?0.6*Math.sin(Math.abs(a)):0)+(c.brk>0.5&&P.jet&&!k.onGround?0.04:0);
  const Lf=qb*P.S*CL, D=qb*P.S*CD, Y=qb*P.S*(P.Cyb*b);
  let X=-D*Math.cos(a)+Lf*Math.sin(a), Z=-Lf*Math.cos(a)-D*Math.sin(a);
  // moments (standard axes); a stalled wing drops one side
@@ -318,8 +319,11 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
  const Fb=[X,-Z+tvF[0],Y+tvF[1]], Mb=[Lm+tvM[0],-Nm+tvM[1],Mm+tvM[2]];
  let F=qrot(k.q,Fb); F[1]-=k.m*g;
  // landing gear: spring-damper contacts with rolling friction, brakes, tailwheel/nosewheel steering
+ // retractable gear: it moves in gearT seconds, cannot come up with weight on the wheels, and only takes load when locked down
+ if(k.onGround)c.gearDn=1; k.gearPos+=Math.max(-dt/k.gearT,Math.min(dt/k.gearT,(c.gearDn?1:0)-k.gearPos)); const locked=k.gearPos>0.98;
+ k.gearOver=k.gearPos>0.02&&k.V>k.vle;
  let Mg=[0,0,0]; k.onGround=false; const wW=qrot(k.q,k.w);
- P.gear.forEach((gp,i)=>{const wp=qrot(k.q,gp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]], gh=T.height(pt[0],pt[2]), pen=gh-pt[1];
+ P.gear.forEach((gp,i)=>{if(!locked){k.gearF[i]=0;return;}const wp=qrot(k.q,gp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]], gh=T.height(pt[0],pt[2]), pen=gh-pt[1];
   if(pen<=0){k.gearF[i]=0;return;} k.onGround=true;
   const cw=cross(wW,wp), vp=[k.v[0]+cw[0],k.v[1]+cw[1],k.v[2]+cw[2]];
   const kk=k.m*g*12/(P.gear.length*u), Fn=Math.max(0,kk*pen-k.m*3.5/Math.sqrt(u)*vp[1]); k.gearF[i]=Fn;
@@ -332,7 +336,7 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
   if(Fn>k.m*g*6)k.crash={msg:'Hit the ground too hard'};});
  // a nose, wing tip or belly touching the ground
  const gd=Math.max(...P.gear.map(g=>-g[1])), ty=Math.max(-0.85*gd,(P.wy!=null?P.wy:-0.45)*u+P.b/2*Math.tan(P.dih||0));
- for(const bp of [[P.len*0.45,0,0],[0,ty,P.b/2],[0,ty,-P.b/2],[0,-0.8*gd,0]]){const wp=qrot(k.q,bp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]]; if(pt[1]<T.height(pt[0],pt[2])-0.05*u&&Math.hypot(...k.v)>4)k.crash={msg:bp[0]>1?(P.jet?'Nose hit the ground':'Propeller strike'):'Wing or belly hit the ground'};}
+ for(const bp of [[P.len*0.45,0,0],[0,ty,P.b/2],[0,ty,-P.b/2],[0,-(locked?0.8:0.3)*gd,0]]){const wp=qrot(k.q,bp), pt=[k.p[0]+wp[0],k.p[1]+wp[1],k.p[2]+wp[2]]; if(pt[1]<T.height(pt[0],pt[2])-0.05*u&&Math.hypot(...k.v)>4)k.crash={msg:!locked?'Landed with the gear up':bp[0]>1?(P.jet?'Nose hit the ground':'Propeller strike'):'Wing or belly hit the ground'};}
  // buildings, masts, turbines and parked aircraft: any part of the plane inside one is a crash (a slow nudge on the ground just stops it)
  if(T.obstNear){const pts=[[0,0,0],[P.len*0.4,0,0],[-P.len*0.55,0.3*u,0],[0,0,P.b/2],[0,0,-P.b/2]];
   for(const o of T.obstNear(k.p[0],k.p[2]).concat(T.obstNear(k.p[0]+k.v[0]*0.1,k.p[2]+k.v[2]*0.1))){for(const bp of pts){const wp=qrot(k.q,bp), x=k.p[0]+wp[0], y=k.p[1]+wp[1], z=k.p[2]+wp[2]; if(y>o.ytop||y<o.y0-1)continue;
@@ -437,13 +441,19 @@ function plane3D(k){
   const disc=new THREE.Mesh(new THREE.CircleGeometry(P.prop/2,48),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false})); disc.rotation.y=Math.PI/2; prop.add(disc);
   k._prop=prop; k._disc=disc;}
  // ---- landing gear: legs from the wing front spar (outboard) or the fuselage keel (inboard), axle, wheels, torque link ----
+ const gearG=[];
  P.gear.forEach((gp,i)=>{const small=P.tail&&i===2, wr=(small?0.15:0.32)*u*(P.m<50?0.35:1)*(P.m>30000?0.6:1), w=V3(gp[0],gp[1]+wr,gp[2]); let topP;
   if(Math.abs(gp[2])>halfW(gp[0])*1.05&&Math.abs(gp[2])<hb){const s=sOf(gp[2]); topP=V3(spF(s).x,yW(s),gp[2]*0.92);} else topP=V3(gp[0],bot(gp[0])+0.02*u,Math.sign(gp[2])*Math.min(Math.abs(gp[2])*0.7,halfW(gp[0])*0.7));
-  T(body,topP,w,small?0.03:0.045,dark); T(body,topP.clone().lerp(w,0.3),V3(topP.x+(i===0&&!P.tail?-0.3:0.3)*u,topP.y,topP.z*0.8),0.02,dark);   // leg and drag brace
-  const tw=(small?0.06:0.12)*u*(P.m>30000?0.5:1), axle=T(body,w.clone().add(V3(0,0,-tw)),w.clone().add(V3(0,0,tw)),0.02,dark);
-  const pairs=P.m>30000?[-1,1]:[0]; for(const sz of pairs){const wh=new THREE.Mesh(new THREE.TorusGeometry(wr*0.72,wr*0.28,10,24),rubber); wh.position.copy(w).add(V3(0,0,sz*tw)); body.add(wh); const hub=new THREE.Mesh(new THREE.CylinderGeometry(wr*0.45,wr*0.45,wr*0.4,14),alu); hub.rotation.x=Math.PI/2; hub.position.copy(wh.position); body.add(hub);}});
+  // the leg folds about its top: main legs inward (Spitfire outward) into the wing or the fuselage, the nose leg forward, a tail wheel backward
+  const G=new THREE.Group(); G.position.copy(topP); body.add(G); const r=v=>v.clone().sub(topP), wl=r(w);
+  const side=Math.abs(gp[2])>0.05, sgn=Math.sign(gp[2])||1; G.userData={axis:side?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1),ang:side?(k.key==='spitfire'?-sgn:sgn)*1.55:(gp[0]>0?1.55:-1.55)};
+  T(G,V3(0,0,0),wl,small?0.03:0.045,dark); T(G,wl.clone().multiplyScalar(0.3),V3((i===0&&!P.tail?-0.3:0.3)*u,0,-topP.z*0.2),0.02,dark);   // leg and drag brace
+  const tw=(small?0.06:0.12)*u*(P.m>30000?0.5:1); T(G,wl.clone().add(V3(0,0,-tw)),wl.clone().add(V3(0,0,tw)),0.02,dark);
+  const pairs=P.m>30000?[-1,1]:[0]; for(const sz of pairs){const wh=new THREE.Mesh(new THREE.TorusGeometry(wr*0.72,wr*0.28,10,24),rubber); wh.position.copy(wl).add(V3(0,0,sz*tw)); G.add(wh); const hub=new THREE.Mesh(new THREE.CylinderGeometry(wr*0.45,wr*0.45,wr*0.4,14),alu); hub.rotation.x=Math.PI/2; hub.position.copy(wh.position); G.add(hub);}
+  gearG.push(G);});
  const q=new THREE.Quaternion();
  function update(kk,dt){root.position.set(kk.p[0],kk.p[1],kk.p[2]); root.quaternion.set(kk.q[1],kk.q[2],kk.q[3],kk.q[0]);
+  const gp=kk.gearPos==null?1:kk.gearPos; for(const G of gearG){G.quaternion.setFromAxisAngle(G.userData.axis,(1-gp)*G.userData.ang); G.visible=gp>0.04; const sc=gp>0.3?1:0.4+2*gp; G.scale.setScalar(sc);}
   if(k._prop){k._prop.rotation.x=-kk.propA; k._disc.material.opacity=kk.rpm>1200?0.1:0;}
   for(const s of spinners)s.rotation.x=-kk.propA;
   const ab=kk.jet?kk.jet.S.ab||0:0; for(const f of flames){f.material.opacity=ab*0.75; f.scale.set(1,0.4+0.6*ab,1);}
