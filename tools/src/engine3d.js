@@ -6,12 +6,12 @@ const ENGINE_GEO={"passat":{"type":"4T","layout":"inline","cyl":4,"bore":82.5,"s
 // The cutaway stays in the engine lab; in a vehicle the closed model replaces it once it has loaded, and its crank pulley turns.
 let ENG_IDX=null; const ENG_GLB={};
 function engineGLB(key){if(!THREE.GLTFLoader||typeof fetch==='undefined')return Promise.resolve(null);
- ENG_IDX=ENG_IDX||fetch('/models/engines/index.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
- return ENG_IDX.then(ix=>{const G=ENGINE_GEO[key]||{}, f=ix[key]||(G.base&&ix[G.base]); if(!f)return null; return ENG_GLB[f]=ENG_GLB[f]||new THREE.GLTFLoader().loadAsync('/models/engines/'+f+'.glb').then(g=>g.scene).catch(()=>null);});}
+ ENG_IDX=ENG_IDX||Promise.resolve().then(()=>fetch('/models/engines/index.json')).then(r=>r&&r.ok?r.json():{}).catch(()=>({}));
+ return ENG_IDX.then(ix=>{const G=ENGINE_GEO[key]||{}, f=ix[key]||(G.base&&ix[G.base]); if(!f)return null; return ENG_GLB[f]=ENG_GLB[f]||Promise.resolve().then(()=>new THREE.GLTFLoader().loadAsync('/models/engines/'+f+'.glb')).then(g=>(g&&g.scene&&g.scene.isObject3D)?g.scene:null).catch(()=>null);}).catch(()=>null);}
 function closeEngine(key,group,eng){const st={pulley:null,q0:null}, qz=new THREE.Quaternion(), Z=new THREE.Vector3(0,0,1);
  engineGLB(key).then(sc=>{if(!sc)return; const m=sc.clone(true); m.traverse(o=>{if(o.isMesh){o.castShadow=true; o.receiveShadow=true;} if(!st.pulley&&/^pulley/.test(o.name)){st.pulley=o; st.q0=o.quaternion.clone();}});
   const G=ENGINE_GEO[key]||{}; if(G.base&&G.baseBore&&G.bore)m.scale.setScalar(G.bore/G.baseBore);
-  m.name='closedEngine'; group.add(m); eng.visible=false; st.model=m;});
+  m.name='closedEngine'; group.add(m); eng.visible=false; st.model=m;}).catch(()=>{});
  return a=>{if(st.pulley){qz.setFromAxisAngle(Z,-a); st.pulley.quaternion.copy(qz).multiply(st.q0);}};}
 function makeEngine3D(key,opts){
  const E=ENGINE_GEO[key]; if(!E)return null; const TAU=Math.PI*2, D2R=Math.PI/180;
