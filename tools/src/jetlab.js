@@ -23,7 +23,17 @@ const JETS={
   note:'A 61-inch fan with a 3-stage booster on the low-pressure spool; a 9-stage compressor and single-stage turbine on the high-pressure spool. Most thrust comes from the fan.',
   Nmax:5175,N2max:14460,idle:0.21,n2idle:0.60,pr:32.8,fpr:1.62,bpr:5.1,mdot:355,dFan:1.55,etaC:0.88,etaF:0.92,etaT:0.925,etaB:0.995,piB:0.95,T4d:1590,T4max:1640,T4start:1150,egtMax:950,egtF:0.6,
   Lf:0.008,La:0.0015,mexp:1.15,nozzle:'conv',Cv:0.985,fuel:'kerosene',bl:{fan:24,comp:38,turb:130},crankT:12,startT:20,spoolT:7.0,startN:0.07,lightN:0.06,cutN:0.17,acc:0.22,dec:0.4,
-  Mmax:0.85,altMax:12500,dia:2.0,len:2.5,pub:{F:121400,sfc:37,src:'121.4 kN (27,300 lbf) take-off; BPR 5.1; OPR 32.8; N1 100% = 5175 rpm, N2 100% = 14,460 rpm'}}
+  Mmax:0.85,altMax:12500,dia:2.0,len:2.5,pub:{F:121400,sfc:37,src:'121.4 kN (27,300 lbf) take-off; BPR 5.1; OPR 32.8; N1 100% = 5175 rpm, N2 100% = 14,460 rpm'}},
+ f404:{type:'jet',kind:'turbofan',group:'Jet engines',name:'General Electric F404-GE-402 (F/A-18 Hornet) — afterburning low-bypass turbofan',
+  note:'A 3-stage fan, 7-stage compressor, single-stage turbines on each spool, a mixed-flow afterburner and a variable nozzle. Bypass ratio 0.34.',
+  Nmax:13270,N2max:17700,idle:0.62,n2idle:0.72,pr:26,fpr:4.3,bpr:0.34,mdot:66,dFan:0.71,etaC:0.87,etaF:0.89,etaT:0.91,etaB:0.995,piB:0.95,T4d:1725,T4max:1700,T4start:1100,egtMax:950,egtF:0.8,
+  Lf:0.01,La:0.002,mexp:1.5,nozzle:'cd',Cv:0.98,fuel:'kerosene',ab:{T:3350,eta:0.9},bl:{fan:16,comp:30,turb:80},crankT:8,startT:12,spoolT:4.0,startN:0.12,lightN:0.1,cutN:0.4,acc:0.3,dec:0.45,
+  Mmax:1.8,altMax:15000,dia:0.89,len:4.03,pub:{F:48900,Fab:79200,src:'48.9 kN (11,000 lbf) dry, 79.2 kN (17,750 lbf) reheat; BPR 0.34; OPR 26; 66 kg/s. Afterburner temperature is set high here to stand in for the mixed bypass flow.'}},
+ f119:{type:'jet',kind:'turbofan',group:'Jet engines',name:'Pratt & Whitney F119-PW-100 (F-22 Raptor) — afterburning turbofan, 2-D vectoring nozzle',
+  note:'3-stage fan, 6-stage compressor, counter-rotating single-stage turbines, and a two-dimensional nozzle that vectors ±20° in pitch. Enough dry thrust to cruise above Mach 1.',
+  Nmax:10800,N2max:15800,idle:0.62,n2idle:0.72,pr:35,fpr:4.9,bpr:0.3,mdot:140,dFan:0.9,etaC:0.87,etaF:0.89,etaT:0.91,etaB:0.995,piB:0.95,T4d:1975,T4max:2060,T4start:1150,egtMax:1120,egtF:0.8,
+  Lf:0.01,La:0.002,mexp:1.5,nozzle:'cd',Cv:0.98,fuel:'kerosene',ab:{T:2500,eta:0.9},bl:{fan:18,comp:34,turb:90},crankT:8,startT:12,spoolT:4.5,startN:0.12,lightN:0.1,cutN:0.4,acc:0.3,dec:0.45,
+  Mmax:2.25,altMax:20000,dia:1.13,len:5.16,pub:{F:116000,Fab:156000,src:'About 116 kN (26,000 lbf) dry and 156 kN (35,000 lbf) reheat (public figures); BPR about 0.3; OPR about 35.'}}
 };
 for(const k in JETS){const j=JETS[k];j.veh={gears:[1],final:1,rw:0.3,cda:1,mass:1000};j.exhaust={muf:'stock',banks:[{L:1,pan:0,hdr:0}],intake:0};j.redline=j.Nmax;}
 // custom micro turbine: pressure ratio and air flow follow from the wheel size and speed

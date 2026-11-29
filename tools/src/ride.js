@@ -242,7 +242,15 @@ const PLANES={
   gear:[[0.55,-0.2,0],[-0.1,-0.21,-0.3],[-0.1,-0.21,0.3]],tail:false,vr:18,len:2.0,ht:0.5,sweep:'taper',taper:0.4,swp:30,dih:0.03,cock:0.25,Mc:0.6,cdw:0.03},
  f104:{name:'Starfighter-type (J79 with reheat)',jet:{engine:'j79',n:1,inside:true},fus:'jet',tailS:0.62,finS:0.9,m:9400,S:18.2,b:6.68,c:2.91,CLa:3.4,CL0:0.04,amax:0.27,CD0:0.022,e:0.75,
   Cma:-0.5,Cmq:-22,Cmde:-1.1,Cm0:0.01,Clb:-0.05,Clp:-0.4,Clda:0.08,Clr:0.05,Cnb:0.15,Cnr:-0.5,Cndr:0.05,Cyb:-0.8,I:[12000,81000,79000],
-  gear:[[4.6,-1.6,0],[-0.55,-1.65,-1.3],[-0.55,-1.65,1.3]],tail:false,vr:92,flapCL:0.55,len:16.7,ht:4.1,sweep:'taper',taper:0.4,swp:27,dih:-0.17,wy:0.05,cock:0.27,tTail:true,Mc:0.9,cdw:0.035},
+  gear:[[4.6,-1.6,0],[-0.55,-1.65,-1.3],[-0.55,-1.65,1.3]],tail:false,vr:92,flapCL:0.55,len:16.7,ht:4.1,sweep:'taper',taper:0.4,swp:27,dih:-0.17,wy:0.05,cock:0.27,tTail:true,Mc:0.9,cdw:0.048},
+ f18:{name:'Hornet-type strike fighter (2 × F404)',jet:{engine:'f404',n:2,inside:true,zs:[-0.48,0.48]},fus:'jet',fusW:1.35,tailS:0.8,finS:0.85,twin:{z:1.05,cant:0.35},lex:true,fbw:true,
+  tvc:{p:0.17,y:0.17,on:false,name:'HARV paddles'},gLim:7.5,m:15000,S:37.16,b:11.43,c:3.51,CLa:4.3,CL0:0.06,amax:0.6,CD0:0.022,e:0.8,flapCL:0.45,
+  Cma:-0.2,Cmq:-18,Cmde:-1.1,Cm0:0.0,Clb:-0.06,Clp:-0.55,Clda:0.1,Clr:0.06,Cnb:0.14,Cnr:-0.45,Cndr:0.07,Cyb:-0.9,I:[23000,169000,151000],
+  gear:[[5.4,-1.9,0],[-0.6,-1.95,-1.55],[-0.6,-1.95,1.55]],tail:false,vr:72,len:17.07,ht:4.66,sweep:'taper',taper:0.35,swp:26,dih:-0.05,wy:-0.1,cock:0.18,Mc:0.88,cdw:0.06},
+ f22:{name:'Raptor-type air-superiority fighter (2 × F119, thrust vectoring)',jet:{engine:'f119',n:2,inside:true,zs:[-0.62,0.62]},fus:'jet',fusW:1.55,tailS:0.85,finS:0.8,twin:{z:1.35,cant:0.48},fbw:true,
+  tvc:{p:0.35,y:0,on:true,name:'2-D vectoring nozzles'},gLim:9,m:26000,S:78.04,b:13.56,c:6.0,CLa:3.6,CL0:0.04,amax:0.62,CD0:0.0135,e:0.8,flapCL:0.3,
+  Cma:-0.18,Cmq:-16,Cmde:-0.9,Cm0:0.0,Clb:-0.05,Clp:-0.5,Clda:0.09,Clr:0.05,Cnb:0.13,Cnr:-0.4,Cndr:0.06,Cyb:-0.9,I:[70000,420000,370000],
+  gear:[[6.0,-2.0,0],[-0.5,-2.05,-2.0],[-0.5,-2.05,2.0]],tail:false,vr:75,len:18.92,ht:5.08,sweep:'taper',taper:0.18,swp:42,dih:-0.06,wy:0,cock:0.17,Mc:0.97,cdw:0.016},
  b737:{name:'Twin-jet airliner (2 × CFM56-7B)',jet:{engine:'cfm56',n:2,pos:[[0.9,-1.85,-4.9],[0.9,-1.85,4.9]]},fus:'tube',tailS:1,finS:1.05,m:62000,S:124.6,b:35.8,c:3.9,CLa:5.0,CL0:0.25,amax:0.26,CD0:0.022,e:0.8,
   Cma:-1.0,Cmq:-20,Cmde:-1.6,Cm0:0.02,Clb:-0.12,Clp:-0.45,Clda:0.12,Clr:0.1,Cnb:0.15,Cnr:-0.2,Cndr:0.09,Cyb:-0.9,I:[1.3e6,4.2e6,3.0e6],
   gear:[[13.5,-2.95,0],[-1.2,-3.0,-2.9],[-1.2,-3.0,2.9]],tail:false,vr:70,len:39.5,ht:12.5,sweep:'taper',taper:0.28,swp:27,dih:0.1,cock:0.04,cockY:0.5,Mc:0.78,cdw:0.025}};
@@ -265,7 +273,10 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
  if(k.crash){k.v=k.v.map(x=>x*Math.max(0,1-dt*2)); k.w=k.w.map(x=>x*Math.max(0,1-dt*3)); k.p=k.p.map((x,i)=>x+k.v[i]*dt); const gh=T.height(k.p[0],k.p[2]); if(k.p[1]<gh+0.6*u)k.p[1]=gh+0.6*u; E.w+=(0-E.w)*dt; if(k.jet)k.jet.S.lit=false; k.speed=Math.hypot(...k.v); k.vel=k.v; return;}
  // controls move the surfaces at a finite rate. Positive de = trailing edge down (nose-down moment); the stick pulls it up.
  const rate=(x,t,r)=>x+Math.max(-r*dt,Math.min(r*dt,t-x));
- const th=P.thr||[1,1,1]; k.de=rate(k.de,-c.pitch*0.42*th[0],2.2); k.da=rate(k.da,c.roll*0.3*th[1],2.5); k.dr=rate(k.dr,c.yaw*0.4*th[2],2.0); k.lever=Math.max(0,Math.min(1,k.lever));
+ // fly-by-wire: the pitch command is cut back as the angle of attack or the load factor reaches its limit (L turns the limiter off)
+ let pc=c.pitch; if(P.fbw&&k.fbw!==false&&pc>0){const tv=P.tvc&&(k.tvcOn||(k.tvcOn!==false&&P.tvc.on)), aL=tv?1.05:P.amax*0.92, gL=P.gLim||8;
+  pc*=Math.min(1,Math.max(0,(aL-(k.alpha||0))/0.12))*Math.min(1,Math.max(0,(gL-(k.nz||1))/1.5));}
+ const th=P.thr||[1,1,1]; k.de=rate(k.de,-pc*0.42*th[0],2.2); k.da=rate(k.da,c.roll*0.3*th[1],2.5); k.dr=rate(k.dr,c.yaw*0.4*th[2],2.0); k.lever=Math.max(0,Math.min(1,k.lever));
  // air data in standard axes (x fwd, y right, z down)
  const vb=qrot(qconj(k.q),k.v), uu=vb[0], vS=vb[2], wS=-vb[1], V=Math.max(0.1,Math.hypot(uu,vS,wS));
  const alt=k.p[1], A=JETLAB.isaAt(Math.max(0,alt)), rho=A.p/(287.05*A.T), qb=0.5*rho*V*V, M=V/A.a;
@@ -294,9 +305,17 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
   const Tq=engineTorque(E,k.lever,dt), sig=Math.min(1,rho/1.225/0.72);
   const Pw=Math.max(0,Tq*E.w)*sig, Aprop=Math.PI*P.prop*P.prop/4, Tstat=0.85*Math.pow(Pw,2/3)*Math.pow(2*rho*Aprop,1/3);
   thrust=Math.min(Tstat,0.82*Pw/Math.max(1,uu))*(M>0.7?Math.max(0.2,1-(M-0.7)*3):1); k.power=Pw; k.propA+=E.w*P.gearR*dt;}
+ // thrust vectoring: the nozzles turn the thrust line. Pitch (and differential pitch for roll) and yaw, rate-limited at 60°/s.
+ let tvF=[0,0], tvM=[0,0,0];
+ if(P.tvc&&k.tvcOn!==false&&(k.tvcOn||P.tvc.on)&&k.jet){const r=1.05*dt, tp=c.pitch*P.tvc.p, ty=c.yaw*(P.tvc.y||0), tr=c.roll*P.tvc.p*0.5;
+  k.tvP=(k.tvP||0)+Math.max(-r,Math.min(r,tp-(k.tvP||0))); k.tvY=(k.tvY||0)+Math.max(-r,Math.min(r,ty-(k.tvY||0))); k.tvR=(k.tvR||0)+Math.max(-r,Math.min(r,tr-(k.tvR||0)));
+  const e=k.jet.e, xn=-(P.len*0.64)+0.1*u, zs=P.jet.zs||[0], Te=thrust/zs.length;
+  for(const ze of zs){const dp=k.tvP+(ze?Math.sign(ze)*k.tvR:0), Fy=-Te*Math.sin(dp), Fz=-Te*Math.sin(k.tvY); thrust-=Te*(1-Math.cos(dp)*Math.cos(k.tvY));
+   tvF[0]+=Fy; tvF[1]+=Fz; tvM[0]+=-ze*Fy; tvM[1]+=-xn*Fz; tvM[2]+=xn*Fy;}}
+ else{k.tvP=(k.tvP||0)*0.9; k.tvY=(k.tvY||0)*0.9; k.tvR=(k.tvR||0)*0.9;}
  X+=thrust; k.thrust=thrust;
  // to world axes: forces (X, -Z, Y), moments (L, -N, M)
- const Fb=[X,-Z,Y], Mb=[Lm,-Nm,Mm];
+ const Fb=[X,-Z+tvF[0],Y+tvF[1]], Mb=[Lm+tvM[0],-Nm+tvM[1],Mm+tvM[2]];
  let F=qrot(k.q,Fb); F[1]-=k.m*g;
  // landing gear: spring-damper contacts with rolling friction, brakes, tailwheel/nosewheel steering
  let Mg=[0,0,0]; k.onGround=false; const wW=qrot(k.q,k.w);
@@ -330,6 +349,7 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
 // ---- plane model: fuselage truss (formers and longerons), wing spars with a carry-through and ribs, fin and tailplane rooted on
 // the fuselage structure, hinged control surfaces, engine on bearers (or jet engines in the fuselage / on pylons), gear legs from
 // the wing spar or the fuselage keel, and a pilot in the cockpit. Skins are not drawn (as for the cars); their mass is in the model.
+const sst2=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
 function plane3D(k){
  const P=k.P, u=k.u, root=new THREE.Group(), body=new THREE.Group(); root.add(body);
  const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:0.55,roughness:0.45},o||{}));
@@ -340,7 +360,7 @@ function plane3D(k){
  // ---- fuselage cross-sections: half width, half height and centre height along the length (f = 0 at the nose) ----
  const sec=f=>{f=Math.max(0,Math.min(1,f)); let w,hh,yc=0;
   if(fus==='tube'){const R=0.45*u, n=f<0.11?Math.sqrt(1-Math.pow(1-f/0.11,2)):1, t=f>0.68?(f-0.68)/0.32:0; w=R*n*(1-0.82*t); hh=R*n*(1-0.7*t); yc=R*0.62*t;}
-  else if(fus==='jet'){const R=0.45*u, n=f<0.24?Math.pow(Math.max(0.02,f/0.24),0.75):1, t=f>0.9?(f-0.9)/0.1:0; w=R*n*(1-0.15*t); hh=R*n*(1-0.15*t); yc=0;}
+  else if(fus==='jet'){const R=0.45*u, n=f<0.24?Math.pow(Math.max(0.02,f/0.24),0.75):1, t=f>0.9?(f-0.9)/0.1:0, wf=P.fusW?1+(P.fusW-1)*sst2(0.25,0.55,f):1; w=R*n*(1-0.15*t)*wf; hh=R*n*(1-0.15*t)*(P.fusW?0.78:1); yc=0;}
   else {w=0.48*u*Math.sin(Math.PI*Math.min(1,0.15+f)*0.95)*(f<0.1?0.8:1); hh=0.62*u*Math.sin(Math.PI*Math.min(1,0.12+f)*0.9);}
   return {x:xN-f*L,w:Math.max(0.1*u,w),hh:Math.max(0.1*u,hh),yc};};
  const fOf=x=>(xN-x)/L, top=x=>{const q=sec(fOf(x)); return q.yc+q.hh*0.9;}, bot=x=>{const q=sec(fOf(x)); return q.yc-q.hh;}, halfW=x=>sec(fOf(x)).w;
@@ -369,11 +389,19 @@ function plane3D(k){
  T(body,spF(0).setZ(-zr),spF(0).setZ(zr),0.03); T(body,spR(0).setZ(-zr),spR(0).setZ(zr),0.022);    // carry-through
  for(const sd of [-1,1])for(const p of [spF(0).setZ(sd*zr),spR(0).setZ(sd*zr)]){const lo=lon(sd>0?2:3,p.x); T(body,p,lo,0.016);}   // wing roots bolted to the lower longerons
  // ---- tail: fin rooted on the top longerons, tailplane through the fuselage (or on the fin top) ----
- const fs=P.finS||1, ts=P.tailS||1, fc=1.0*u*fs, fh=1.35*u*fs, xf0=xT+0.25*u+fc, xf1=xT+0.15*u, yf0=top(xf0), yf1=top(xf1);
- const finLE=[V3(xf0,yf0,0),V3(xf1+fc*0.55,Math.max(yf0,yf1)+fh,0)], finTE=[V3(xf1,yf1,0),V3(xf1+0.05*u,Math.max(yf0,yf1)+fh,0)];
- for(const x of [xf0,xf1])T(body,lon(0,x),lon(1,x),0.012);
- T(body,finLE[0],finLE[1],0.02); T(body,finLE[1],finTE[1],0.015); T(body,finTE[0],finTE[1],0.018); T(body,finLE[0],finTE[0],0.015); T(body,finLE[0].clone().lerp(finLE[1],0.5),finTE[0].clone().lerp(finTE[1],0.5),0.01);
- const rud=new THREE.Group(); rud.position.copy(finTE[0]); body.add(rud); const rh=finTE[1].y-finTE[0].y, rb=new THREE.Mesh(new THREE.BoxGeometry(0.4*u*fs,rh*0.92,0.03*u),ctrl); rb.position.set(-0.2*u*fs,rh*0.5,0); rud.add(rb);
+ const fs=P.finS||1, ts=P.tailS||1, fc=1.0*u*fs, fh=1.35*u*fs, xf0=xT+0.25*u+fc, xf1=xT+0.15*u, yf0=top(xf0), yf1=top(xf1), ruds=[];
+ const finAt=(z0,cant)=>{const yb=Math.max(yf0,yf1), F=(x,y)=>V3(x,y,z0+Math.sin(cant)*(y-yb)*Math.sign(z0||1)), Fy=(x,y)=>{const p=F(x,yb+(y-yb)*Math.cos(cant)); return p;};
+  const LE=[V3(xf0,z0?yb:yf0,z0),Fy(xf1+fc*0.55,yb+fh)], TE=[V3(xf1,z0?yb:yf1,z0),Fy(xf1+0.05*u,yb+fh)];
+  T(body,LE[0],LE[1],0.02); T(body,LE[1],TE[1],0.015); T(body,TE[0],TE[1],0.018); T(body,LE[0],TE[0],0.015); T(body,LE[0].clone().lerp(LE[1],0.5),TE[0].clone().lerp(TE[1],0.5),0.01);
+  const rud=new THREE.Group(); rud.position.copy(TE[0]); rud.rotation.x=z0?Math.sign(z0)*cant:0; body.add(rud); const rh=TE[1].distanceTo(TE[0]), rb=new THREE.Mesh(new THREE.BoxGeometry(0.4*u*fs,rh*0.92,0.03*u),ctrl); rb.position.set(-0.2*u*fs,rh*0.5,0);
+  const piv=new THREE.Group(); piv.add(rb); rud.add(piv); ruds.push(piv); return {LE,TE};};
+ let finTE, finLE;
+ if(P.twin){for(const sd of [-1,1]){const z0=sd*Math.min(P.twin.z,halfW(xf0)*0.95); for(const x of [xf0,xf1])T(body,lon(sd>0?1:0,x),V3(x,Math.max(yf0,yf1),z0),0.014); const f=finAt(z0,P.twin.cant); finTE=f.TE; finLE=f.LE;}
+  T(body,V3(xf0,Math.max(yf0,yf1),-Math.min(P.twin.z,halfW(xf0)*0.95)),V3(xf0,Math.max(yf0,yf1),Math.min(P.twin.z,halfW(xf0)*0.95)),0.014);}
+ else {for(const x of [xf0,xf1])T(body,lon(0,x),lon(1,x),0.012); const f=finAt(0,0); finTE=f.TE; finLE=f.LE;}
+ // leading-edge extensions (Hornet): strakes from the wing root forward along the fuselage
+ if(P.lex)for(const sd of [-1,1]){const r0=V3(leAt(0),(P.wy||0)*u,sd*halfW(leAt(0))), r1=V3(xN-L*0.3,(P.wy||0)*u+0.1*u,sd*halfW(xN-L*0.3)*0.9), r2=V3(leAt(0)+0.5*(r1.x-leAt(0)),(P.wy||0)*u,sd*(halfW(leAt(0))+0.55*u));
+  T(body,r0,r2,0.014); T(body,r2,r1,0.014); T(body,r0,r1,0.01);}
  const tY=P.tTail?finTE[1].y-0.02*u:sec(fOf(xT+0.6*u)).yc+0.1*u, tx0=P.tTail?finLE[1].x-0.05*u:xT+0.95*u*ts+0.3*u, tc=0.75*u*ts, span=1.6*u*ts;
  const tl=[V3(tx0,tY,0),V3(tx0-tc,tY,0)], el=new THREE.Group(); el.position.set(tx0-tc*0.72,tY,0); body.add(el);
  for(const sd of [-1,1]){const tipLE=V3(tx0-tc*0.45,tY+0.02*u,sd*span), tipTE=V3(tx0-tc*0.95,tY+0.02*u,sd*span*0.96);
@@ -383,7 +411,7 @@ function plane3D(k){
  const spinners=[], flames=[];
  if(P.jet){ // gas turbines: casing rings and stringers, spinning fan or compressor face, nozzle, afterburner flame
   const e=JETLAB.JETS[P.jet.engine], D=e.dFan?e.dFan*1.22:e.dia*1.05, Ln=e.len;
-  const pos=P.jet.pos||[[xT+Ln/2+0.15*u,sec(fOf(xT+Ln/2)).yc,0]];
+  const pos=P.jet.pos||(P.jet.zs||[0]).map(zz=>[xT+Ln/2+0.15*u,sec(fOf(xT+Ln/2)).yc,zz]); k._nozzles=[];
   for(const ps of pos){const g=new THREE.Group(); g.position.set(ps[0],ps[1],ps[2]); body.add(g); const R=D/2, x0=Ln/2, x1=-Ln/2;
    const ring=(x,r)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(r,0.02*D,6,28),dark); o.rotation.y=Math.PI/2; o.position.x=x; g.add(o);};
    ring(x0,R); ring(0,R*0.95); ring(x1,R*0.75);
@@ -392,9 +420,9 @@ function plane3D(k){
    const fan=new THREE.Group(); fan.position.x=x0-0.05*D; g.add(fan); const nb=e.bl&&e.bl.fan?e.bl.fan:Math.min(16,e.bl.comp);
    for(let i=0;i<nb;i++){const bl=new THREE.Mesh(new THREE.BoxGeometry(0.01*D,R*0.8,0.09*D),alu); bl.position.y=R*0.5; const h=new THREE.Group(); h.rotation.x=i/nb*Math.PI*2; bl.rotation.y=0.5; h.add(bl); fan.add(h);}
    const cone=new THREE.Mesh(new THREE.ConeGeometry(R*0.3,R*0.6,16),dark); cone.rotation.z=-Math.PI/2; cone.position.x=0.25*D; fan.add(cone); spinners.push(fan);
-   const nz=new THREE.Mesh(new THREE.CylinderGeometry(R*0.72,R*0.62,0.2*Ln,20,1,true),hot); nz.rotation.z=Math.PI/2; nz.position.x=x1-0.1*Ln; g.add(nz);
+   const nzG=new THREE.Group(); nzG.position.x=x1; g.add(nzG); const nz=new THREE.Mesh(new THREE.CylinderGeometry(R*0.72,R*0.62,0.2*Ln,20,1,true),hot); nz.rotation.z=Math.PI/2; nz.position.x=-0.1*Ln; nzG.add(nz); k._nozzles.push([nzG,ps[2]]);
    const fl=new THREE.Mesh(new THREE.ConeGeometry(R*0.6,Ln*1.1,16,1,true),new THREE.MeshBasicMaterial({color:0xff8a3a,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
-   fl.rotation.z=Math.PI/2; fl.position.x=x1-0.2*Ln-Ln*0.55; g.add(fl); flames.push(fl);
+   fl.rotation.z=Math.PI/2; fl.position.x=-0.2*Ln-Ln*0.55; nzG.add(fl); flames.push(fl);
    if(P.jet.inside){for(const sd of [-1,1])for(const x of [x0*0.6,x1*0.6]){const a=V3(ps[0]+x,ps[1],sd*R*0.95), b=lon(sd>0?1:0,ps[0]+x); T(body,a,b,0.012,dark);}}   // engine mounts to the fuselage
    else{const s=sOf(ps[2]), le=V3(leAt(s),yW(s),ps[2]), le2=V3(leAt(s)-0.45*chordAt(s),yW(s),ps[2]);     // pylon: nacelle top to the wing front spar and leading edge
     T(body,V3(ps[0]+0.25*Ln,ps[1]+R,ps[2]),le,0.05,dark); T(body,V3(ps[0]-0.35*Ln,ps[1]+R*0.9,ps[2]),le2,0.05,dark); T(body,V3(ps[0]+0.25*Ln,ps[1]+R,ps[2]),V3(ps[0]-0.35*Ln,ps[1]+R*0.9,ps[2]),0.04,dark);}}}
@@ -422,7 +450,8 @@ function plane3D(k){
   // ailerons on their span-wise hinges: the right one goes up for a roll to the right
   for(const [ai] of k._ail){q.setFromAxisAngle(ai.userData.axis,-kk.da); ai.quaternion.copy(q);}
   // elevator: positive de = trailing edge down. Pulling back gives negative de, so the trailing edge goes up.
-  el.rotation.z=kk.de; rud.rotation.y=kk.dr;
+  el.rotation.z=kk.de; for(const r of ruds)r.rotation.y=kk.dr;
+  if(k._nozzles)for(const [g,zz] of k._nozzles){g.rotation.z=-(kk.tvP||0)-(kk.tvR||0)*Math.sign(zz||0); g.rotation.y=-(kk.tvY||0);}
   if(k._flap)for(const f of k._flap)f.rotation.z=kk.ctl.flaps?-0.35:0;
   if(k.EM)k.EM.step(kk.E.w*dt);}
  return {root,update};}

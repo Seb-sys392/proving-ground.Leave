@@ -145,7 +145,7 @@ function spawnRide(where){if(car3&&R)R.scene.remove(car3.root);
  veh=rideProxy(ride); if(R){car3={root:ride3.root,update:(v,dt)=>ride3.update(ride,dt)}; linearize(car3.root); R.scene.add(car3.root);}
  $('carName').textContent=ride.car.name.replace(/\s*\(.*\)/,''); $('carNote').textContent=(KIND==='plane'?PLANE_NOTE+` Rotate at about ${ride.P.vr} m/s (${Math.round(ride.P.vr/0.5144)} kn).`+(S.invPitch?' Pitch is swapped (W pulls up).':''):BIKE_NOTE); camSnap=true; sendCfg(); hooks.onSpawn&&hooks.onSpawn(RKEY);}
 const BIKE_NOTE='A/D lean, W throttle, S brakes, Space rear brake, E/Q shift. Watch the steering angle: to lean into a turn the bike first steers the other way (countersteer).';
-const PLANE_NOTE='M shows the world map. K sets the jet warnings (loud, normal, off). Shift / Ctrl throttle, W/S or arrows pitch (S pulls up; I swaps it), A/D roll, Q/E rudder, F flaps, B brakes, X afterburner (jets with reheat). Lift off near the rotate speed shown here.';
+const PLANE_NOTE='Fighters: T thrust vectoring, L fly-by-wire limiter. M shows the world map. K sets the jet warnings (loud, normal, off). Shift / Ctrl throttle, W/S or arrows pitch (S pulls up; I swaps it), A/D roll, Q/E rudder, F flaps, B brakes, X afterburner (jets with reheat). Lift off near the rotate speed shown here.';
 function spawn(where){if(KIND!=='car')return spawnRide(where); const sp=MODE!=='free'?gridSpawn(opts.grid||0):T.SPAWN[where||S.spawn]; if(car3&&R)R.scene.remove(car3.root);
  veh=createVehicle(S.car,T,[sp[0],0,sp[1]],sp[2],{abs:S.abs,tc:S.tc}); veh.auto=S.auto; placeVehicle(veh,[sp[0],0,sp[1]],sp[2]);
  if(R){car3=makeCar3D(CARS[S.car],veh,{see:S.see}); linearize(car3.root); R.scene.add(car3.root);}
@@ -155,7 +155,9 @@ function recover(){if(!veh)return; if(ride){if(KIND==='bike'){Object.assign(ride
 const keys=new Set(); let thr=0,brk=0,steer=0,hand=0, mouseX=0.5, padPrev={};
 addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return; keys.add(e.code);
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
- if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyK'&&KIND==='plane'){S.warn=WMODE[(WMODE.indexOf(S.warn)+1)%3]; save(); const n=$('carNote'); if(n)n.textContent='Warnings: '+S.warn+' (K changes it)'; return;}
+ if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyT'&&ride&&ride.P.tvc){ride.tvcOn=!(ride.tvcOn||(ride.tvcOn!==false&&ride.P.tvc.on)); const n=$('carNote'); if(n)n.textContent=ride.P.tvc.name+(ride.tvcOn?' on':' off')+' (T)'; return;}
+ if(e.code==='KeyL'&&ride&&ride.P.fbw){ride.fbw=ride.fbw===false; const n=$('carNote'); if(n)n.textContent='Fly-by-wire limiter '+(ride.fbw===false?'OFF: you can pull past the AoA and g limits':'on')+' (L)'; return;}
+ if(e.code==='KeyK'&&KIND==='plane'){S.warn=WMODE[(WMODE.indexOf(S.warn)+1)%3]; save(); const n=$('carNote'); if(n)n.textContent='Warnings: '+S.warn+' (K changes it)'; return;}
  if(e.code==='KeyM'&&T.W){mapOn=mapOn?false:{f:-1}; wmapC.style.display=mapOn?'block':'none'; if(mapOn)drawWorldMap(); return;}
  if(e.code==='KeyN'&&MODE==='free'){S.seed=1+Math.floor(Math.random()*999999); save(); try{const u=new URL(location.href); u.searchParams.delete('seed'); location.replace(u.toString());}catch(er){location.reload();} return;}
  if(e.code==='KeyV'&&RLIST){RKEY=RLIST[(RLIST.indexOf(RKEY)+1)%RLIST.length];$('car').value=RKEY;spawn();return;} if(e.code==='KeyF'&&ride&&KIND==='plane')ride.ctl.flaps=!ride.ctl.flaps; if(e.code==='KeyX'&&ride&&ride.jet)ride.ab=!ride.ab; if(e.code==='KeyI'&&KIND==='plane'){S.invPitch=!S.invPitch;save();} if(e.code==='KeyV'&&!LOCK){const L=LIST;S.car=L[(L.indexOf(S.car)+1)%L.length];$('car').value=S.car;save();spawn();}});
@@ -354,7 +356,7 @@ function drawMap(){const [x,W,H]=prep(mapC); const sc=W/2000, X=v=>(v+1000)*sc, 
  for(const k of ['whoops','jumps','wash','rocks']){const z=T.Z[k];x.fillStyle='rgba(120,80,40,.6)';x.fillRect(X(z.x0),Y(z.z0),(z.x1-z.x0)*sc,(z.z1-z.z0)*sc);}
  const e=qrot(veh.q,[1,0,0]), a=Math.atan2(e[2],e[0]); x.save(); x.translate(X(veh.p[0]),Y(veh.p[2])); x.rotate(a); x.fillStyle='#e8251a'; x.beginPath(); x.moveTo(8,0); x.lineTo(-6,5); x.lineTo(-6,-5); x.closePath(); x.fill(); x.restore();}
 // ---------- jet warning system: conditions, sounds, voice call-outs and a flashing panel ----------
-const WARN_LIM={rcjet:{vmo:92,mmo:0.35,g:[10,-4],bank:null}, f104:{vmo:400,mmo:2.0,g:[7.3,-3],bank:null}, b737:{vmo:175,mmo:0.82,g:[2.5,-1],bank:35}};
+const WARN_LIM={f18:{vmo:385,mmo:1.8,g:[7.5,-3],bank:null}, f22:{vmo:410,mmo:2.25,g:[9,-3],bank:null}, rcjet:{vmo:92,mmo:0.35,g:[10,-4],bank:null}, f104:{vmo:400,mmo:2.0,g:[7.3,-3],bank:null}, b737:{vmo:175,mmo:0.82,g:[2.5,-1],bank:35}};
 const WMODE=['loud','normal','off']; if(!WMODE.includes(S.warn))S.warn='loud';
 let warnState={}, warnSay=0, warnLast='', warnEl=null;
 function warnTick(dt){if(!ride||!ride.jet||KIND!=='plane'){if(AU&&warnState.any){AU.post({type:'warn',on:{},drive:0});} warnState={}; if(warnEl)warnEl.style.display='none'; return;}
@@ -383,13 +385,24 @@ function warnTick(dt){if(!ride||!ride.jet||KIND!=='plane'){if(AU&&warnState.any)
  warnSay-=dt;
  if(top&&S.warn!=='off'&&(warnSay<=0||top[1]!==warnLast)&&window.speechSynthesis){try{speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(top[1]+(top[0]==='pullup'?', PULL UP':'')); u.rate=1.15; u.pitch=0.7; u.volume=1; speechSynthesis.speak(u);}catch(e){} warnSay=1.6; warnLast=top[1];}
  if(!top)warnLast='';}
+// ---------- g on the pilot: grey-out and loss of consciousness above about 6–9 g (time-dependent), red-out under negative g ----------
+let gEl=null, gs=0, rs=0, glocT=0;
+function gTick(dt){if(!ride||KIND!=='plane'){if(gEl)gEl.style.opacity=0; return;}
+ if(!gEl){gEl=document.createElement('div'); gEl.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0'; const h=$('msg')&&$('msg').parentNode; if(h)h.appendChild(gEl);}
+ const n=ride.onGround?1:(ride.nz||1), lim=ride.jet&&ride.P.fbw?6.5:5;   // a g-suit and straining raise the onset in the fighters
+ gs=Math.max(0,Math.min(1.2,gs+(n>lim?(n-lim)/7:-0.35)*dt)); rs=Math.max(0,Math.min(1,rs+(n<-2?(-2-n)/3:-0.4)*dt));
+ if(gs>1&&glocT<=0){glocT=5; const m=$('msg'); if(m)m.innerHTML='G-LOC<small>The pilot blacked out. Control returns in a few seconds.</small>';}
+ if(glocT>0){glocT-=dt; ride.ctl.pitch=0; ride.ctl.roll=0; ride.ctl.yaw=0; if(glocT<=0){gs=0.6; const m=$('msg'); if(m&&!ride.crash)m.innerHTML='';}}
+ const g=Math.min(1,gs), a=glocT>0?1:g*0.95;
+ gEl.style.background=rs>0.05?`radial-gradient(circle, rgba(160,0,0,${rs*0.3}) 0%, rgba(140,0,0,${rs*0.85}) 70%)`:`radial-gradient(circle, rgba(0,0,0,0) ${Math.max(0,55-g*55)}%, rgba(0,0,0,${0.35+0.65*g}) ${Math.max(8,95-g*60)}%)`;
+ gEl.style.opacity=Math.max(a,rs);}
 function rideHud(){const k=ride, e=k.E.e, rpm=k.E.w*30/Math.PI; const su=$('spdU'); if(su)su.textContent=KIND==='plane'?'kn':'km/h';
  $('rpmI').style.width=Math.min(100,rpm/(e.redline*1.05)*100)+'%'; $('rpmRed').style.width=(100-e.redline/(e.redline*1.05)*100+4)+'%'; $('rpmT').textContent=Math.round(rpm/10)*10+' rpm';
  if(KIND==='bike'){ $('spd').textContent=Math.round(k.v*3.6); $('gear').textContent=k.gear;
   $('lamps').innerHTML=`<span class="lamp">Lean ${Math.round(Math.abs(k.phi)*57.3)}°</span><span class="lamp ${k.th>0.05||k.th<-0.03?'on':''}">${k.th<-0.03?'Stoppie':'Wheelie'} ${Math.round(Math.abs(k.th)*57.3)}°</span>`;
   $('surf').textContent=`Steering ${k.delta>=0?'right':'left'} ${(Math.abs(k.delta)*57.3).toFixed(1)}° ${Math.sign(k.delta)!==Math.sign(k.tgtLean-k.phi)&&Math.abs(k.tgtLean-k.phi)>0.05?'(countersteer)':''} · grip used ${Math.round(Math.min(1.5,k.muUse)*100)}%`;}
  else { const kn=k.V/0.5144; $('spd').textContent=Math.round(kn); $('gear').textContent=Math.round(k.lever*100); if(k.jet){const J=k.jet.S; $('rpmT').textContent=`N ${(J.n*100).toFixed(0)} % · EGT ${Math.round(J.p?J.p.egt:0)} °C`;}
-  $('lamps').innerHTML=`<span class="lamp ${k.stall&&k.V>15?'on':''}">${k.stall&&k.V>15?'STALL':'AoA '+(k.alpha*57.3).toFixed(0)+'°'}</span><span class="lamp">${k.ctl.flaps?'Flaps':'Clean'}</span><span class="lamp">${k.onGround?'On ground':'Airborne'}</span>${k.jet?`<span class="lamp">Mach ${k.M.toFixed(2)}</span>`+(k.jet.e.ab?`<span class="lamp ${k.jet.S.ab>0.05?'on':''}">${k.jet.S.ab>0.05?'Reheat':'Dry'}</span>`:''):''}`;
+  $('lamps').innerHTML=`<span class="lamp ${k.stall&&k.V>15?'on':''}">${k.stall&&k.V>15?'STALL':'AoA '+(k.alpha*57.3).toFixed(0)+'°'}</span><span class="lamp">${k.ctl.flaps?'Flaps':'Clean'}</span><span class="lamp">${k.onGround?'On ground':'Airborne'}</span>${k.P.tvc?`<span class="lamp ${(k.tvcOn||(k.tvcOn!==false&&k.P.tvc.on))?'on':''}">TVC ${Math.round(Math.abs(k.tvP||0)*57.3)}°</span>`:''}${k.P.fbw&&k.fbw===false?'<span class="lamp on">FBW limiter off</span>':''}${k.jet?`<span class="lamp">Mach ${k.M.toFixed(2)}</span>`+(k.jet.e.ab?`<span class="lamp ${k.jet.S.ab>0.05?'on':''}">${k.jet.S.ab>0.05?'Reheat':'Dry'}</span>`:''):''}`;
   const vs=k.v[1]; $('surf').textContent=`Altitude ${Math.round(k.p[1]-T.height(k.p[0],k.p[2]))} m AGL · climb ${vs>=0?'+':''}${vs.toFixed(1)} m/s · `+(k.jet?`thrust ${k.thrust>2000?(k.thrust/1000).toFixed(1)+' kN':Math.round(k.thrust)+' N'}${k.jet.S.msg?' · '+k.jet.S.msg:''}`:`${Math.round(k.power/1000)} kW · thrust ${(k.thrust/1000).toFixed(1)} kN`);}
  $('msg').innerHTML=k.crash?`${k.crash.msg}<small>Press R (or B on a gamepad) to recover</small>`:'';}
 function drawRide(){const [x,W,H]=prep(gripC); const s=W/260; x.scale(s,s); const k=ride; x.textAlign='center'; x.fillStyle='#fff'; x.font='600 12px Inter,sans-serif';
@@ -465,7 +478,7 @@ function snapshot(){if(!veh)return null; const r=v=>Math.round(v*1000)/1000;
  return {p:veh.p.map(r),q:veh.q.map(v=>Math.round(v*1e4)/1e4),d:r(veh.delta),v:r(Math.abs(veh.speed)),c:veh.C.map(c=>[r(c.u),r(c.s||0)]),ax:veh.axles.map(a=>r(a.p||0)),b:veh.ctl.brk>0.05?1:0,w:Math.round(veh.E.w),lap:LP?LP.lap:0,prog:lapInfo()?Math.round(lapInfo().progress*1000)/1000:0};}
 // ---------- main loop ----------
 let last=performance.now(), hudT=0, acc=0, tickT=0;
-function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now; genTick(now/1000); placeTick(dtR); if($('start').hidden)warnTick(dtR);
+function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now; genTick(now/1000); placeTick(dtR); if($('start').hidden){warnTick(dtR); gTick(dtR);}
  if(veh&&$('start').hidden){inputs(dtR);
   acc+=dtR; let M=Math.floor(acc/DT); acc-=M*DT; if(ride){acc=0;} if(M>500){M=500;acc=0;}
   const N=Math.max(1,Math.min(60,Math.round(dtR*1000))), t0=veh.t, evs=[]; let k=-1;
