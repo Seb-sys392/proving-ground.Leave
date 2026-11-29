@@ -30,7 +30,7 @@ export default function Play() {
       <h2 style={{ marginTop: 40 }}>In every mode</h2>
       <div className="grid">
         <div className="card"><h3>Keys</h3><p className="mute" style={{ margin: 0 }}>H shows the controls for the vehicle you are in. P pauses. R recovers. V changes vehicle. C changes camera. A gamepad works in every mode.</p></div>
-        <div className="card"><h3>The world</h3><p className="mute" style={{ margin: 0 }}>16 km across. Farmland, desert and mountains; cities, towns, villages, outposts, farms, factories, wind farms, radio masts and an air force base. Buildings are solid, and traffic drives the roads (on the left).</p></div>
+        <div className="card"><h3>The world</h3><p className="mute" style={{ margin: 0 }}>16 km across. Farmland, desert and mountains; cities, towns, villages, outposts, farms, factories, wind farms, radio masts and an air force base. Buildings are solid, traffic drives the roads (on the left), tyres leave marks and the runways carry real markings and PAPI lights.</p></div>
         <div className="card"><h3>Sound</h3><p className="mute" style={{ margin: 0 }}>Engines are synthesised from their firing order and exhaust; jets from their spool speed and flow. Jet warnings are loud by default — K turns them down.</p></div>
       </div>
     </div>
