@@ -520,6 +520,9 @@ const keyHTML=k=>KEYS[k].map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
   if(KIND==='bike'){h.textContent='Ride'; p.textContent='Six motorcycles on engine-lab engines: superbikes, a naked bike, a cruiser and two motocross bikes. The bike leans by the real balance of gravity and cornering force; the rider countersteers to lean it. Wheelies and stoppies turn about the axles. The world outside the test area is generated from a seed: towns, roads and an air force base.';}
   if(KIND==='plane'){h.textContent='Fly'; p.textContent='Piston fighters and trainers, an RC jet, a Mach 2 interceptor, two modern fighters with fly-by-wire and thrust vectoring, and an airliner. Lift, stall, propeller and jet thrust, landing gear and the pilot’s g tolerance are all modelled. Take off from the desert airstrip or the air force base.';}
   if(kk)kk.innerHTML=keyHTML(KIND);
+  // the start buttons go above the controls list, side by side, so a long list (aircraft) never pushes them off the screen
+  {const g1=$('go'), g2=$('goQuiet'); if(kk&&g1&&g2){const row=document.createElement('div'); row.style.cssText='display:flex;gap:10px;flex-wrap:wrap'; g1.style.flex=g2.style.flex='1 1 200px'; kk.parentNode.insertBefore(row,kk); row.appendChild(g1); row.appendChild(g2);
+   const lab=document.createElement('b'); lab.textContent='Controls (H shows them in game)'; lab.style.cssText='font-size:13px;margin-top:4px'; kk.parentNode.insertBefore(lab,kk);}}
   const go=$('go'); if(go)go.textContent=KIND==='plane'?'Start flying (sound on)':KIND==='bike'?'Start riding (sound on)':'Start driving (sound on)';}}
 {const side=$('side'); if(side&&KIND!=='car'){const cards=[...side.querySelectorAll('.card')];
   for(const id of ['abs','auto','see','mouse'])if($(id))$(id).style.display='none';
