@@ -271,7 +271,7 @@ function createPlane(key,T,pos,yaw,air){
  k.vel=k.v; return k;}
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+=dt;
- if(k.crash){k.v=k.v.map(x=>x*Math.max(0,1-dt*2)); k.w=k.w.map(x=>x*Math.max(0,1-dt*3)); k.p=k.p.map((x,i)=>x+k.v[i]*dt); const gh=T.height(k.p[0],k.p[2]); if(k.p[1]<gh+0.6*u)k.p[1]=gh+0.6*u; E.w+=(0-E.w)*dt; if(k.jet)k.jet.S.lit=false; k.speed=Math.hypot(...k.v); k.vel=k.v; return;}
+ if(k.crash){k.v=k.v.map(x=>x*Math.max(0,1-dt*2)); k.w=k.w.map(x=>x*Math.max(0,1-dt*3)); k.p=k.p.map((x,i)=>x+k.v[i]*dt); const gh=T.height(k.p[0],k.p[2]); if(k.p[1]<gh+0.6*u)k.p[1]=gh+0.6*u; E.w+=(0-E.w)*dt; if(k.jet)k.jet.S.lit=false; k.speed=Math.hypot(...k.v); k.V=k.speed; k.vel=k.v; return;}
  // controls move the surfaces at a finite rate. Positive de = trailing edge down (nose-down moment); the stick pulls it up.
  const rate=(x,t,r)=>x+Math.max(-r*dt,Math.min(r*dt,t-x));
  // fly-by-wire: the pitch command is cut back as the angle of attack or the load factor reaches its limit (L turns the limiter off)

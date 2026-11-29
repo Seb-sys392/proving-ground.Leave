@@ -297,6 +297,18 @@ function trafficTick(dt){if(!TRAF||!veh)return; const {A,body,cab,whl,lit}=TRAF,
   for(const k of [0,1]){o3.set(a.len/2+0.02,0.7,(k?0.36:-0.36)*a.wid).applyQuaternion(q); m.compose(base().add(o3),q,sc.set(1,1,night?1:0.001)); lit.setMatrixAt(i*2+k,m);}
   if(Math.abs(cx-pv[0])<70&&Math.abs(cz-pv[2])<70)T.DYN.push({cx,cz,c:Math.cos(hh),s:Math.sin(hh),hu:a.len/2,hv:a.wid/2,y0:y,ytop:y+a.ht});});
  for(const k of [body,cab,whl,lit])k.instanceMatrix.needsUpdate=true;}
+// ---------- crash effects: fireball and a smoke column for aircraft, a dust cloud for cars and bikes ----------
+var FX; const fxTex=(inner,outer)=>{const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,2,32,32,31); g.addColorStop(0,inner); g.addColorStop(1,outer); x.fillStyle=g; x.fillRect(0,0,64,64); const t=new THREE.CanvasTexture(c); return t;};
+function fxBurst(p,kind){if(!R)return; FX=FX||null; if(!FX){FX={base:p.slice(),list:[],fire:fxTex('rgba(255,190,90,0.9)','rgba(230,60,10,0)'),smoke:fxTex('rgba(70,70,72,0.9)','rgba(70,70,72,0)'),dust:fxTex('rgba(190,170,140,0.8)','rgba(190,170,140,0)')};}
+ const add=(tex,n,life,size,grow,up,spread,additive,delay)=>{for(let i=0;i<n;i++){const m=new THREE.SpriteMaterial({map:FX[tex],transparent:true,depthWrite:false,blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,opacity:0}); const s=new THREE.Sprite(m);
+  const o=[(Math.random()-0.5)*spread,Math.random()*spread*0.3,(Math.random()-0.5)*spread]; s.position.set(p[0]+o[0],p[1]+o[1],p[2]+o[2]); s.scale.setScalar(size); R.scene.add(s);
+  FX.list.push({s,o,t:-(delay||0)*Math.random(),life:life*(0.7+0.6*Math.random()),size,grow,v:[(Math.random()-0.5)*up*0.5,up*(0.5+Math.random()),(Math.random()-0.5)*up*0.5],a0:additive?0.45:0.8});}};
+ if(kind==='plane'){add('fire',9,1.8,5,9,5,9,true,0.5); add('smoke',26,22,8,6,5,7,false,10);} else add('dust',14,2.2,3,4,1.5,3,false,0.3);}
+function fxTick(dt){if(!FX)return; for(let i=FX.list.length-1;i>=0;i--){const f=FX.list[i]; f.t+=dt; if(f.t<0)continue; const u=f.t/f.life;
+ if(u>=1){R.scene.remove(f.s); f.s.material.dispose(); FX.list.splice(i,1); continue;}
+ for(let j=0;j<3;j++)f.o[j]+=f.v[j]*dt; f.s.position.set(FX.base[0]+f.o[0],FX.base[1]+f.o[1],FX.base[2]+f.o[2]); f.s.scale.setScalar(f.size*(1+f.grow*0.15*Math.sqrt(u))); f.s.material.opacity=f.a0*Math.min(1,u*8)*(1-u);}}
+var lastCrash=null;
+function crashWatch(){const c=veh&&veh.crash; if(c&&FX)FX.base=veh.p.slice(); if(c&&!lastCrash){if(FX)FX.base=veh.p.slice(); fxBurst(veh.p,KIND==='plane'&&ride&&ride.m>50?'plane':'dust'); if(AU)AU.post({type:'boom',big:KIND==='plane'&&ride&&ride.m>1000});} lastCrash=c||null;}
 function genTick(t){if(!GEN)return; for(const r of GEN.rotors)r.rot.rotation.x=-(r.ph+t*r.w); const on=(t%1.6)<0.8; for(const l of GEN.lights)l.visible=on;}
 // place names, a world map (M) and a new world (N)
 let placeNow=null, placeT=0, mapOn=false; const toast=document.createElement('div'); toast.style.cssText='position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:rgba(10,14,20,.72);color:#fff;font:600 18px Inter,system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .5s;text-align:center;z-index:5';
@@ -375,9 +387,12 @@ function worldSynth(sr,A,B,C){A=A||shockSynth;B=B||engSynth;C=C||createJetSynth;
   if(o.gearspd){const c=(t*6)%1; v+=(c<0.04?1:0)*sq(t*1900); n++;}                                    // gear overspeed: slower clacker
   if(o.sink){ph[6]+=520/sr; v+=sq(ph[6])*((t*6)%1<0.5?1:0); n++;}                                     // sink rate
   return n?v*W.drive/Math.sqrt(n):0;}
- return {msg(m){if(m.type==='warn'){W.on=m.on||{}; W.drive=m.drive||0; return;} if(m.type==='jetmode'){jet=!!m.on; if(jet&&!j)j=C(sr);} else if(m.type==='jet'){if(j)j.set(m);} else if(m.type==='eng'||m.type==='ecfg')b.msg(m); else a.msg(m);},
+ // impact: a low thump and a crackle of noise that decays over about 2 s (big = a jet hitting the ground)
+ let bm=0, bmBig=0, bl=0, bl2=0, bs=12345; const bn=()=>{bs=(bs*1664525+1013904223)>>>0; return bs/2147483648-1;};
+ function boom(){if(bm<=1e-4)return 0; bm*=1-(bmBig?1.6:4)/sr; const x=bn(); bl+=(x-bl)*(bmBig?0.02:0.05); bl2+=(bl-bl2)*0.08; return (bl2*7+x*0.25*bm)*bm*(bmBig?1.4:0.8);}
+ return {msg(m){if(m.type==='boom'){bm=1; bmBig=m.big?1:0; return;} if(m.type==='warn'){W.on=m.on||{}; W.drive=m.drive||0; return;} if(m.type==='jetmode'){jet=!!m.on; if(jet&&!j)j=C(sr);} else if(m.type==='jet'){if(j)j.set(m);} else if(m.type==='eng'||m.type==='ecfg')b.msg(m); else a.msg(m);},
   proc(L,R,n){a.proc(L,R,n); if(jet&&j)j.proc(tl,tr,n); else b.proc(tl,tr,n); const any=W.drive>0&&Object.values(W.on).some(x=>x);
-   for(let i=0;i<n;i++){const w=any?warn():0, duck=any?0.35:1; L[i]=Math.tanh((L[i]+tl[i])*duck+w); if(R)R[i]=Math.tanh((R[i]+tr[i])*duck+w);}}};}
+   for(let i=0;i<n;i++){const w=(any?warn():0)+boom(), duck=any?0.35:1; L[i]=Math.tanh((L[i]+tl[i])*duck+w); if(R)R[i]=Math.tanh((R[i]+tr[i])*duck+w);}}};}
 async function startAudio(){const Ctx=window.AudioContext||window.webkitAudioContext; if(!Ctx)return null; const ctx=new Ctx(); await ctx.resume(); let post,node;
  try{const src='const S=('+shockSynth.toString()+'),E=('+engSynth.toString()+'),J=('+createJetSynth.toString()+'),W=('+worldSynth.toString()+');'+`class P extends AudioWorkletProcessor{constructor(){super();this.s=W(sampleRate,S,E,J);this.port.onmessage=e=>this.s.msg(e.data);}process(i,o){const L=o[0][0],R=o[0][1]||null;this.s.proc(L,R,L.length);return true;}}registerProcessor('world-synth',P);`;
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'application/javascript'}))); node=new AudioWorkletNode(ctx,'world-synth',{numberOfInputs:0,outputChannelCount:[2]}); node.connect(ctx.destination); post=m=>node.port.postMessage(m);}
@@ -675,7 +690,7 @@ function snapshot(){if(!veh)return null; const r=v=>Math.round(v*1000)/1000;
  return {p:veh.p.map(r),q:veh.q.map(v=>Math.round(v*1e4)/1e4),d:r(veh.delta),v:r(Math.abs(veh.speed)),c:veh.C.map(c=>[r(c.u),r(c.s||0)]),ax:veh.axles.map(a=>r(a.p||0)),b:veh.ctl.brk>0.05?1:0,w:Math.round(veh.E.w),lap:LP?LP.lap:0,prog:lapInfo()?Math.round(lapInfo().progress*1000)/1000:0};}
 // ---------- main loop ----------
 let last=performance.now(), hudT=0, acc=0, tickT=0;
-function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now; genTick(now/1000); placeTick(dtR); if($('start').hidden&&!PAUSED){warnTick(dtR); gTick(dtR); chTick(dtR); trafficTick(dtR);}
+function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now; genTick(now/1000); placeTick(dtR); if($('start').hidden&&!PAUSED){warnTick(dtR); gTick(dtR); chTick(dtR); trafficTick(dtR); crashWatch();} if(R)fxTick(dtR);
  if(veh&&$('start').hidden&&!PAUSED){inputs(dtR);
   acc+=dtR; let M=Math.floor(acc/DT); acc-=M*DT; if(ride){acc=0;} if(M>500){M=500;acc=0;}
   const N=Math.max(1,Math.min(60,Math.round(dtR*1000))), t0=veh.t, evs=[]; let k=-1;
