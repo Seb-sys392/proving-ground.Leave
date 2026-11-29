@@ -230,6 +230,8 @@ function bike3D(k){
 // Piston planes: constant-speed propeller, thrust = the smaller of momentum-theory static thrust and η·P/V.
 // Jets: the engine lab's gas-turbine model (Brayton cycle, spool inertia, FADEC, afterburner) at the plane's Mach number and height.
 // Geometry: len, b (span), c (mean chord), taper, swp (leading-edge sweep, deg), dih (dihedral, rad), cock (cockpit, fraction of length from the nose).
+// Fuselage tables (prof: fraction from the nose, half-width, top, bottom in metres). F-104 and F/A-18 measured from reference
+// models with tools/air_profile.py (F-104 by Mikhail_Zelenov, F/A-18E by Jeyhun1985, CC BY 4.0) and smoothed by hand.
 const PLANES={
  spitfire:{prof:[[0, 0.3, 0.32, -0.33], [0.06, 0.38, 0.4, -0.44], [0.15, 0.42, 0.44, -0.55], [0.27, 0.44, 0.46, -0.7], [0.38, 0.44, 0.48, -0.72], [0.48, 0.41, 0.45, -0.66], [0.6, 0.33, 0.4, -0.52], [0.72, 0.24, 0.35, -0.36], [0.84, 0.15, 0.3, -0.18], [0.94, 0.08, 0.27, -0.04], [1.0, 0.04, 0.25, 0.04]],name:'Spitfire Mk I (Merlin III)',engine:'merlin',m:2700,S:22.48,b:11.23,c:2.13,CLa:4.6,CL0:0.12,amax:0.27,CD0:0.022,e:0.85,
   Cma:-0.55,Cmq:-14,Cmde:-1.25,Cm0:0.02,Clb:-0.07,Clp:-0.45,Clda:0.16,Clr:0.1,Cnb:0.085,Cnr:-0.13,Cndr:0.075,Cyb:-0.45,I:[11500,26500,15500],prop:3.28,gearR:0.477,gov:2850,
@@ -240,10 +242,10 @@ const PLANES={
  rcjet:{prof:[[0, 0.01, 0.01, -0.01], [0.08, 0.045, 0.05, -0.04], [0.2, 0.07, 0.09, -0.07], [0.35, 0.08, 0.11, -0.08], [0.5, 0.085, 0.1, -0.085], [0.7, 0.075, 0.08, -0.075], [0.88, 0.065, 0.065, -0.065], [1.0, 0.06, 0.06, -0.06]],name:'RC jet (JetCat P100 micro turbine)',jet:{engine:'p100',n:1,inside:true},fus:'jet',tailS:0.9,finS:1,m:13,S:0.95,b:2.0,c:0.5,CLa:4.2,CL0:0.05,amax:0.25,CD0:0.03,e:0.8,
   Cma:-0.7,Cmq:-20,Cmde:-1.0,Cm0:0.01,Clb:-0.06,Clp:-0.7,Clda:0.14,Clr:0.08,Cnb:0.08,Cnr:-0.22,Cndr:0.06,Cyb:-0.4,I:[0.8,2.5,1.9],thr:[0.4,0.45,0.6],
   gear:[[0.55,-0.2,0],[-0.1,-0.21,-0.3],[-0.1,-0.21,0.3]],tail:false,vr:18,len:2.0,ht:0.5,sweep:'taper',taper:0.4,swp:30,dih:0.03,cock:0.25,Mc:0.6,cdw:0.03},
- f104:{prof:[[0, 0.02, 0.02, -0.02], [0.06, 0.2, 0.2, -0.2], [0.14, 0.4, 0.42, -0.38], [0.22, 0.55, 0.62, -0.55], [0.3, 0.62, 0.8, -0.62], [0.42, 0.75, 0.82, -0.72], [0.55, 0.78, 0.8, -0.74], [0.7, 0.76, 0.78, -0.72], [0.85, 0.68, 0.7, -0.66], [0.95, 0.62, 0.63, -0.61], [1.0, 0.6, 0.61, -0.6]],name:'Starfighter-type (J79 with reheat)',jet:{engine:'j79',n:1,inside:true},fus:'jet',tailS:0.62,finS:0.9,m:9400,S:18.2,b:6.68,c:2.91,CLa:3.4,CL0:0.04,amax:0.27,CD0:0.022,e:0.75,
+ f104:{prof:[[0, 0.02, 0.0, -0.04], [0.06, 0.09, 0.07, -0.1], [0.12, 0.21, 0.17, -0.21], [0.185, 0.35, 0.33, -0.35], [0.25, 0.47, 0.52, -0.46], [0.31, 0.52, 0.62, -0.55], [0.37, 0.56, 0.64, -0.58], [0.43, 0.58, 0.64, -0.56], [0.55, 0.6, 0.66, -0.55], [0.68, 0.6, 0.66, -0.5], [0.8, 0.58, 0.62, -0.46], [0.86, 0.52, 0.56, -0.43], [0.93, 0.45, 0.47, -0.41], [1.0, 0.42, 0.42, -0.4]],name:'Starfighter-type (J79 with reheat)',jet:{engine:'j79',n:1,inside:true},fus:'jet',tailS:0.62,finS:0.9,m:9400,S:18.2,b:6.68,c:2.91,CLa:3.4,CL0:0.04,amax:0.27,CD0:0.022,e:0.75,
   Cma:-0.5,Cmq:-22,Cmde:-1.1,Cm0:0.01,Clb:-0.05,Clp:-0.4,Clda:0.08,Clr:0.05,Cnb:0.15,Cnr:-0.5,Cndr:0.05,Cyb:-0.8,I:[12000,81000,79000],
   gear:[[4.6,-1.6,0],[-0.55,-1.65,-1.3],[-0.55,-1.65,1.3]],tail:false,vr:92,flapCL:0.55,len:16.7,ht:4.1,sweep:'taper',taper:0.4,swp:27,dih:-0.17,wy:0.05,cock:0.27,tTail:true,Mc:0.9,cdw:0.042},
- f18:{prof:[[0, 0.02, 0.02, -0.02], [0.07, 0.28, 0.26, -0.26], [0.15, 0.45, 0.42, -0.4], [0.22, 0.52, 0.72, -0.5], [0.3, 0.62, 0.78, -0.6], [0.4, 0.95, 0.64, -0.68], [0.52, 1.2, 0.62, -0.7], [0.65, 1.25, 0.6, -0.68], [0.78, 1.2, 0.55, -0.62], [0.9, 1.08, 0.5, -0.54], [1.0, 1.0, 0.46, -0.48]],name:'Hornet-type strike fighter (2 × F404)',jet:{engine:'f404',n:2,inside:true,zs:[-0.48,0.48]},fus:'jet',fusW:1.35,tailS:0.8,finS:0.85,twin:{z:1.05,cant:0.35},lex:true,fbw:true,
+ f18:{prof:[[0, 0.03, -0.3, -0.4], [0.06, 0.3, 0.08, -0.58], [0.12, 0.38, 0.3, -0.62], [0.18, 0.42, 0.52, -0.64], [0.25, 0.46, 0.66, -0.64], [0.31, 0.48, 0.7, -0.6], [0.37, 0.52, 0.66, -0.58], [0.43, 0.7, 0.6, -0.62], [0.5, 0.95, 0.5, -0.8], [0.56, 1.15, 0.45, -0.95], [0.62, 1.15, 0.45, -0.95], [0.7, 1.1, 0.42, -0.8], [0.8, 1.05, 0.42, -0.65], [0.9, 0.95, 0.3, -0.45], [1.0, 0.88, 0.2, -0.3]],name:'Hornet-type strike fighter (2 × F404)',jet:{engine:'f404',n:2,inside:true,zs:[-0.48,0.48]},fus:'jet',fusW:1.35,tailS:0.8,finS:0.85,twin:{z:1.05,cant:0.35},lex:true,fbw:true,
   tvc:{p:0.17,y:0.17,on:false,name:'HARV paddles'},gLim:7.5,m:15000,S:37.16,b:11.43,c:3.51,CLa:4.3,CL0:0.06,amax:0.6,CD0:0.022,e:0.8,flapCL:0.45,
   Cma:-0.2,Cmq:-18,Cmde:-1.1,Cm0:0.0,Clb:-0.06,Clp:-0.55,Clda:0.1,Clr:0.06,Cnb:0.14,Cnr:-0.45,Cndr:0.07,Cyb:-0.9,I:[23000,169000,151000],
   gear:[[5.4,-1.9,0],[-0.6,-1.95,-1.55],[-0.6,-1.95,1.55]],tail:false,vr:72,len:17.07,ht:4.66,sweep:'taper',taper:0.35,swp:26,dih:-0.05,wy:-0.1,cock:0.18,Mc:0.88,cdw:0.06},
@@ -398,8 +400,11 @@ function plane3D(k){
    const tor=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.2,1,10),suit); tor.position.copy(seat.clone().lerp(sh,0.5)); tor.scale.y=sh.distanceTo(seat); body.add(tor);
    const hd=new THREE.Mesh(new THREE.SphereGeometry(0.13,14,10),helm); hd.position.copy(sh).add(V3(0.04,0.2,0)); body.add(hd); (k._pilot=k._pilot||[]).push(tor,hd); T(body,seat,V3(seat.x,bot(seat.x),0),0.02,dark);}}
  // ---- wing: spars with a carry-through box across the fuselage, ribs, ailerons on span-wise hinges ----
- const chordAt=s=>P.sweep==='ellipse'?P.c*1.12*Math.sqrt(Math.max(0.04,1-s*s)):cr*(1-(1-tp)*s), leAt=s=>P.sweep==='ellipse'?0.25*P.c-0.25*chordAt(s):0.3*cr-s*hb*tsw;
- const y0=(P.wy!=null?P.wy:-0.45)*u, zr=halfW(0)*0.98, sOf=z=>Math.max(0,(Math.abs(z)-zr)/(hb-zr)), yW=s=>y0+s*(hb-zr)*Math.tan(P.dih||0), zOf=s=>zr+s*(hb-zr);
+ // elliptical wing (Spitfire): chord = c0·√(1 − (z/semi-span)²) measured from the centreline, with a straight quarter-chord line
+ // (the main spar), so the leading edge curves back gently and the trailing edge more; c0 = 4S/(πb) gives the wing area
+ const zr=halfW(0)*0.98, c0=4*P.S/(Math.PI*P.b), xqc=0.25*P.c-0.5*c0;
+ const chordAt=s=>P.sweep==='ellipse'?Math.max(0.09*c0,c0*Math.sqrt(Math.max(0,1-Math.pow((zr+s*(hb-zr))/hb,2)))):cr*(1-(1-tp)*s), leAt=s=>P.sweep==='ellipse'?xqc+0.25*chordAt(s):0.3*cr-s*hb*tsw;
+ const y0=(P.wy!=null?P.wy:-0.45)*u, sOf=z=>Math.max(0,(Math.abs(z)-zr)/(hb-zr)), yW=s=>y0+s*(hb-zr)*Math.tan(P.dih||0), zOf=s=>zr+s*(hb-zr);
  const spF=s=>V3(leAt(s)-0.12*chordAt(s),yW(s),0), spR=s=>V3(leAt(s)-0.68*chordAt(s),yW(s),0);
  for(const sd of [-1,1]){let pr=null; for(let i=0;i<=10;i++){const s=i/10, ch=chordAt(s), z=sd*zOf(s), le=leAt(s), te=le-ch, yy=yW(s);
    const a=V3(le,yy,z), b=V3(te,yy,z), f=spF(s).setZ(z), r=spR(s).setZ(z); T(body,a,b,0.01); T(body,f,f.clone().add(V3(0,0.05*ch,0)),0.008); T(body,r,r.clone().add(V3(0,0.04*ch,0)),0.008);

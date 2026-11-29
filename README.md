@@ -28,6 +28,18 @@ The world seed is kept per browser in free play (`?seed=` picks one); every othe
 Hooks: `onTick(lapInfo)`, `onLap(lap)`, `onFinish(result)`, `onChallenge(result)`, `onSpawn`, `onBegin`, `onSettings`.
 The returned API adds remote and ghost cars (`addOther`, `pushState`, `removeOther`), `snapshot()`, `freeze()`, `release()`, `respawn(slot)`, `setCar(key)`.
 
+### Reference models (measured, not copied)
+
+`tools/car_skin.py` builds car skins by slicing reference models into sections and lofting our own shell through those
+measurements (window, lamp and trim positions come from the nearest reference surface); `tools/air_profile.py` measures fuselage
+profiles. No reference mesh is shipped. Thanks to the authors (Sketchfab):
+- Porsche 911 GT3 R (2023) by Ddiaz Design, CC BY-NC-SA 4.0 — proportions for the GT3 skin
+- Holden Adventra LX6 (VZ) by Nieve5677, CC BY 4.0 — proportions for the VY wagon skin
+- F-104 Starfighter by Mikhail_Zelenov, CC BY 4.0 — F-104 fuselage profile
+- F/A-18E with AGM-84D Harpoon by Jeyhun1985, CC BY 4.0 — F/A-18 fuselage profile
+
+`tools/aircraft_skin.py` runs the aircraft skin generator without Blender (same output as `tools/blender_aircraft.py`).
+
 ### 3D models made in Blender
 
 `public/models/engines/*.glb` (closed engines) and `public/models/aircraft/*.glb` (aircraft skins) are generated, not drawn by hand.

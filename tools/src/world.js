@@ -418,7 +418,7 @@ function softHit(im){const S=SB, d=Math.min(S.sc.cap,Math.max(0,(im.v-2.5)*S.sc.
   for(let k=0;k<3;k++){S.X[3*i+k]+=n[k]*u; S.H[3*i+k]+=n[k]*u*0.8; S.Vv[3*i+k]+=n[k]*u*7;}}
  S.awake=1.5;}
 function softTick(dt){const S=SB; if(!S||!veh)return; if(!S.plane&&veh.softReset){veh.softReset=false; softReset();}
- if(S.plane&&!S.skin)softSkin(S);
+ if(!S.skin&&((S.skinTry=(S.skinTry||0)+1)%20===1))softSkin(S);   // the skin loads after the frame
  const imp=S.src.impacts||[]; for(const im of imp)if(im.t>S.last){softHit(im);} if(imp.length)S.last=imp[imp.length-1].t;
  if(S.awake<=0)return; S.awake-=dt; const h=1/240, nsub=Math.min(8,Math.max(1,Math.round(dt/h))), X=S.X, H=S.H, V=S.Vv, Pv=S.Pv;
  for(let st=0;st<nsub;st++){Pv.set(X); for(let i=0;i<3*S.N;i++)X[i]+=V[i]*h;
@@ -874,7 +874,7 @@ function lapInfo(){if(!LP)return null; const cur=LP.t0!=null&&!LP.done?veh.t-LP.
 const others=new Map();
 function ghostify(root,op){root.traverse(o=>{if(!o.material)return; const ms=Array.isArray(o.material)?o.material:[o.material]; o.material=ms.length>1?ms.map(m=>{const c=m.clone();c.transparent=true;c.opacity=op;c.depthWrite=false;return c;}):(()=>{const c=ms[0].clone();c.transparent=true;c.opacity=op;c.depthWrite=false;return c;})(); o.castShadow=false;});}
 function addOther(id,carKey,o){removeOther(id); const sp=gridSpawn(0), pv=createVehicle(carKey,T,[sp[0],0,sp[1]],sp[2],{}); placeVehicle(pv,[sp[0],0,sp[1]],sp[2]);
- let c3=null; if(R){c3=makeCar3D(CARS[carKey],pv,{}); linearize(c3.root); if(o&&o.ghost)ghostify(c3.root,0.38); R.scene.add(c3.root);}
+ let c3=null; if(R){c3=makeCar3D(CARS[carKey],pv,{ghost:o&&o.ghost?0.38:0}); linearize(c3.root); if(o&&o.ghost)ghostify(c3.root,0.38); R.scene.add(c3.root);}
  const it={id,car:carKey,pv,c3,buf:[],ghost:o&&o.ghost?o.ghost:null,label:o&&o.label||''}; others.set(id,it); return it;}
 function removeOther(id){const it=others.get(id); if(!it)return; if(it.c3&&R)R.scene.remove(it.c3.root); others.delete(id);}
 const qslerp=(a,b,f)=>{let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3], s=d<0?-1:1; const o=[a[0]+(s*b[0]-a[0])*f,a[1]+(s*b[1]-a[1])*f,a[2]+(s*b[2]-a[2])*f,a[3]+(s*b[3]-a[3])*f], n=Math.hypot(...o)||1; return o.map(v=>v/n);};

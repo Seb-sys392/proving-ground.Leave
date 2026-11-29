@@ -260,8 +260,21 @@ function makeCar3D(car,veh,opts){
   for(let a=0;a<2;a++){const B=beams[a]; if(!B)continue; const c0=C[2*a],c1=C[2*a+1], A0=V3(c0.x,car.rt-car.h+c0.s,c0.y*0.9), A1=V3(c1.x,car.rt-car.h+c1.s,c1.y*0.9);
    orient(B.beam,A0,A1); B.pumpkin.position.copy(A0).lerp(A1,0.5); orient(B.pan,V3(c0.x+(a?0.25:-0.25),car.rt-car.h+c0.s+0.08,c0.y*0.75),V3(c1.x+(a?0.25:-0.25),car.rt+0.12-car.h,c1.y*0.72));}
  }
- return {root,update,body,setSee:()=>{}};
+ // ---- skin: a body lofted through measurements of a reference model (tools/car_skin.py), on the cars that have one. It hangs
+ //      in the frame group so the soft body bends it; the frame hides under it and "see-through" shows it again ----
+ const skinS={on:false,see:!!opts.see,mats:[],sk:null}, ckey=Object.keys(CARS).find(k=>CARS[k]===car);
+ const applySee=()=>{if(!skinS.on)return; for(const o of frame.children)if(o!==skinS.sk)o.visible=skinS.see;
+  for(const m of skinS.mats){const op=opts.ghost?opts.ghost:skinS.see?0.25:1; m.transparent=op<1; m.opacity=op; m.depthWrite=op>=1; m.needsUpdate=true;}};
+ if(ckey&&THREE.GLTFLoader&&typeof fetch!=='undefined')carSkinIndex().then(ix=>ix&&ix[ckey]?new THREE.GLTFLoader().loadAsync('/models/cars/'+ckey+'.glb'):null).then(g=>{
+  if(!g||!g.scene||!g.scene.isObject3D)return; const sk=g.scene; sk.name='skin'; skinS.sk=sk;
+  const pc=new THREE.Color(car.paint||0xcfd3d6).convertSRGBToLinear(), seen=new Set();
+  sk.traverse(o=>{if(!o.isMesh)return; o.castShadow=true; o.receiveShadow=true; for(const m of [].concat(o.material)){if(seen.has(m))continue; seen.add(m); m.__lin=1; m.side=THREE.DoubleSide;
+   if(m.name==='paint'){m.color.copy(pc); m.metalness=0.45; m.roughness=0.3;} skinS.mats.push(m);}});
+  frame.add(sk); skinS.on=true; applySee();}).catch(()=>{});
+ return {root,update,body,setSee:on=>{skinS.see=!!on; applySee();}};
 }
+let CAR_SKIN_IDX=null;
+function carSkinIndex(){if(!CAR_SKIN_IDX)CAR_SKIN_IDX=Promise.resolve().then(()=>fetch('/models/cars/index.json')).then(r=>r&&r.ok?r.json():{}).catch(()=>({})); return CAR_SKIN_IDX;}
 // a soft sky for reflections on paint, glass and metal
 function makeEnvironment(ren){const sc=new THREE.Scene(), g=new THREE.SphereGeometry(50,32,16), col=[]; const p=g.attributes.position;
  for(let i=0;i<p.count;i++){const y=p.getY(i)/50; const c=y>0?[0.55+0.35*(1-y),0.7+0.25*(1-y),0.95]:[0.42,0.38,0.32]; col.push(...c);}

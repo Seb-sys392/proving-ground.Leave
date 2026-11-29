@@ -21,7 +21,8 @@ def mat(name, rgb, metal=0.2, rough=0.45, alpha=1.0):
 #      wing thickness root/tip, camber, tail thickness, colours, extras ----
 TYPES = {
  'spitfire': dict(n=2.15, kw=0.45, canopy=(0.33, 0.47, 0.38, 0.27), t=(0.13, 0.09), cam=0.02, tt=0.10, nose='cap',
-                  top=(0.22, 0.26, 0.16), top2=(0.36, 0.29, 0.19), belly=(0.62, 0.68, 0.58), camo=True, roundels='raf', metal=0.1, rough=0.55),
+                  top=(0.22, 0.26, 0.16), top2=(0.36, 0.29, 0.19), belly=(0.62, 0.68, 0.58), camo=True, roundels='raf', metal=0.1, rough=0.55,
+                  exhaust=dict(n=6, f0=0.105, f1=0.205, h=0.22)),   # Merlin ejector stubs, six a side on the cowling
  'trojan':   dict(n=2.0, kw=0.5, canopy=(0.26, 0.52, 0.42, 0.33), t=(0.15, 0.12), cam=0.02, tt=0.11, nose='cowl',
                   top=(0.95, 0.74, 0.08), belly=(0.95, 0.74, 0.08), roundels='usn', metal=0.15, rough=0.35, glare=True),
  'rcjet':    dict(n=2.0, kw=0.5, canopy=(0.18, 0.34, 0.06, 0.055), t=(0.12, 0.10), cam=0.01, tt=0.08, nose='cap', tail='open',
@@ -51,6 +52,7 @@ def mats(key, T):
      'red':   mat('AC roundel red', (0.62, 0.10, 0.09), 0.0, 0.6), 'blue': mat('AC roundel blue', (0.11, 0.18, 0.42), 0.0, 0.6),
      'white': mat('AC white', (0.92, 0.92, 0.90), 0.0, 0.55), 'yellow': mat('AC yellow', (0.92, 0.72, 0.10), 0.0, 0.55),
      'window':mat('AC window', (0.05, 0.07, 0.10), 0.7, 0.1),
+     'exhaust':mat('AC exhaust', (0.20, 0.15, 0.12), 0.85, 0.45), 'soot':mat('AC soot', (0.10, 0.10, 0.09), 0.0, 0.9),
     }
 
 def noise2(x, z):  # smooth blob pattern for camouflage (no textures needed)
@@ -155,6 +157,30 @@ def build(key, G):
         end = F.v((secs[-1]['x']-0.01*L, secs[-1]['yc'], 0)); r1 = rows[-1]
         for j in range(A): F.f([r1[(j+1) % A], r1[j], end], fmat(63, j))
     out.append(F.write(f'skin_fuselage', coll, MT))
+    # exhaust stubs: short flattened tubes leaning aft out of the cowling side, with a soot stain behind them
+    ex = T.get('exhaust')
+    if ex:
+        Xm = Mesh(); Sm = Mesh(); n = ex['n']
+        for side in (-1, 1):
+            for i in range(n):
+                x = xN-L*(ex['f0']+(ex['f1']-ex['f0'])*i/(n-1)); q = secAt(x); y = q['yc']+ex['h']*q['hh']
+                base = Vector((x, y, surf(x, y, side)-side*0.02)); d = Vector((-0.55, -0.08, side*0.83)).normalized()
+                a = Vector((0, 1, 0)); a = (a-d*a.dot(d)).normalized(); b = d.cross(a)
+                rows = []
+                for t in (0.0, 0.11, 0.15):
+                    c = base+d*t; w, h = (0.034, 0.024) if t < 0.14 else (0.03, 0.021)
+                    rows.append([Xm.v(c+a*(h*math.sin(2*math.pi*k/12))+b*(w*math.cos(2*math.pi*k/12))) for k in range(12)])
+                grid(Xm, rows, True, lambda i_, j_: 'exhaust', flip=side < 0)
+                tip = Xm.v(base+d*0.13)
+                for k in range(12): Xm.f([rows[-1][k], rows[-1][(k+1) % 12], tip], 'soot')
+            # stain: a thin strip on the skin from the stubs back along the fuselage side
+            st = []
+            for k in range(14):
+                x = xN-L*(ex['f0']-0.005+0.13*k/13); q = secAt(x)
+                y0 = q['yc']+(ex['h']-0.05)*q['hh']; y1 = q['yc']+(ex['h']+0.05+0.03*k/13)*q['hh']
+                st.append([Sm.v((x, yy, surf(x, yy, side)+side*0.004)) for yy in (y0, y1)])
+            grid(Sm, st, False, lambda i_, j_: 'soot', flip=side < 0)
+        out.append(Xm.write('skin_exhaust', coll, MT)); out.append(Sm.write('skin_soot', coll, MT))
     # anti-glare panel ahead of the windscreen (trainer)
     if T.get('glare') and T['canopy']:
         Gp = Mesh(); f0 = 0.04; f1 = T['canopy'][0]; rr = []
