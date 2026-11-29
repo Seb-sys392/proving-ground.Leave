@@ -449,16 +449,17 @@ function plane3D(k){
   k._prop=prop; k._disc=disc;}
  // ---- landing gear: legs from the wing front spar (outboard) or the fuselage keel (inboard), axle, wheels, torque link ----
  const gearG=[];
- P.gear.forEach((gp,i)=>{const small=P.tail&&i===2, wr=(small?0.15:0.32)*u*(P.m<50?0.35:1)*(P.m>30000?0.6:1), w=V3(gp[0],gp[1]+wr,gp[2]); let topP;
+ P.gear.forEach((gp,i)=>{const small=P.tail&&i===2, rc=P.m<50, wr=rc?(i===0?0.032:0.038):(small?0.15:0.32)*u*(P.m>30000?0.6:1),   // model jet: 64 mm nose and 76 mm main wheels
+   w=V3(gp[0],gp[1]+wr,gp[2]); let topP;
   // Spitfire-style: the leg pivots on the wing root right beside the fuselage and splays outward to the wheel (it retracts outward into the wing)
   if(P.gearTop&&Math.abs(gp[2])>0.05){const zt=Math.max(P.gearTop,halfW(gp[0])*0.98); topP=V3(spF(0).x,yW(0),Math.sign(gp[2])*zt);}
   else if(Math.abs(gp[2])>halfW(gp[0])*1.05&&Math.abs(gp[2])<hb){const s=sOf(gp[2]); topP=V3(spF(s).x,yW(s),gp[2]*0.92);} else topP=V3(gp[0],bot(gp[0])+0.02*u,Math.sign(gp[2])*Math.min(Math.abs(gp[2])*0.7,halfW(gp[0])*0.7));
   // the leg folds about its top: main legs inward (Spitfire outward) into the wing or the fuselage, the nose leg forward, a tail wheel backward
   const G=new THREE.Group(); G.position.copy(topP); body.add(G); const r=v=>v.clone().sub(topP), wl=r(w);
   const side=Math.abs(gp[2])>0.05, sgn=Math.sign(gp[2])||1; G.userData={axis:side?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1),ang:side?(k.key==='spitfire'?-sgn:sgn)*1.55:(gp[0]>0?1.55:-1.55)};
-  T(G,V3(0,0,0),wl,small?0.03:0.045,dark); T(G,wl.clone().multiplyScalar(0.3),V3((i===0&&!P.tail?-0.3:0.3)*u,0,-topP.z*0.2),0.02,dark);   // leg and drag brace
-  const tw=(small?0.06:0.12)*u*(P.m>30000?0.5:1); T(G,wl.clone().add(V3(0,0,-tw)),wl.clone().add(V3(0,0,tw)),0.02,dark);
-  const pairs=P.m>30000?[-1,1]:[0]; for(const sz of pairs){const wh=new THREE.Mesh(new THREE.TorusGeometry(wr*0.72,wr*0.28,10,24),rubber); wh.position.copy(wl).add(V3(0,0,sz*tw)); G.add(wh); const hub=new THREE.Mesh(new THREE.CylinderGeometry(wr*0.45,wr*0.45,wr*0.4,14),alu); hub.rotation.x=Math.PI/2; hub.position.copy(wh.position); G.add(hub);}
+  const lr=rc?0.008:small?0.03:0.045; T(G,V3(0,0,0),wl,lr,rc?alu:dark); T(G,wl.clone().multiplyScalar(0.3),V3((i===0&&!P.tail?-0.3:0.3)*u,0,-topP.z*0.2),rc?0.003:0.02,dark);   // leg and drag brace
+  const tw=rc?0.016:(small?0.06:0.12)*u*(P.m>30000?0.5:1); T(G,wl.clone().add(V3(0,0,-tw)),wl.clone().add(V3(0,0,tw)),rc?0.003:0.02,dark);
+  const pairs=P.m>30000?[-1,1]:[0]; for(const sz of pairs){const wh=new THREE.Mesh(new THREE.TorusGeometry(wr*(rc?0.66:0.72),wr*(rc?0.34:0.28),10,24),rubber); wh.position.copy(wl).add(V3(0,0,sz*tw)); G.add(wh); const hub=new THREE.Mesh(new THREE.CylinderGeometry(wr*0.45,wr*0.45,wr*0.4,14),alu); hub.rotation.x=Math.PI/2; hub.position.copy(wh.position); G.add(hub);}
   gearG.push(G);});
  const q=new THREE.Quaternion();
  function update(kk,dt){root.position.set(kk.p[0],kk.p[1],kk.p[2]); root.quaternion.set(kk.q[1],kk.q[2],kk.q[3],kk.q[0]);
