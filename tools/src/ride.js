@@ -293,8 +293,10 @@ function planeStep(k,dt){const P=k.P, T=k.T, c=k.ctl, g=9.81, E=k.E, u=k.u; k.t+
  const lin=P.CL0+CLa*a, CLmax=P.CL0+CLa*as, post=1.05*Math.sin(2*a);
  const sb=Math.min(1,Math.max(0,(Math.abs(a)-as)/0.08)); let CL=Math.abs(a)<as?lin:(1-sb)*Math.sign(a)*CLmax+sb*post; k.stall=Math.abs(a)>as;
  CL+=c.flaps?(P.flapCL||0.35):0;
+ // airliner ground spoilers: they deploy on their own once the wheels are down and the thrust levers are at idle, dumping lift onto the brakes
+ k.spoil=P.m>30000&&k.onGround&&k.lever<0.05&&k.V>15; if(k.spoil)CL*=0.25;
  const mw=M<P.Mc?0:M<1.1?Math.pow((M-P.Mc)/(1.1-P.Mc),2):1-0.3*Math.min(1,(M-1.1)/0.9);   // wave drag: rises past the critical Mach number, peaks just above Mach 1
- const CD=P.CD0+P.cdw*mw+(c.flaps?0.03:0)+0.02*k.gearPos+CL*CL/(Math.PI*(P.b*P.b/P.S)*P.e)+(k.stall?0.6*Math.sin(Math.abs(a)):0)+(c.brk>0.5&&P.jet&&!k.onGround?0.04:0);
+ const CD=P.CD0+P.cdw*mw+(c.flaps?0.03:0)+0.02*k.gearPos+CL*CL/(Math.PI*(P.b*P.b/P.S)*P.e)+(k.stall?0.6*Math.sin(Math.abs(a)):0)+(c.brk>0.5&&P.jet&&!k.onGround?0.04:0)+(k.spoil?0.08:0);
  const Lf=qb*P.S*CL, D=qb*P.S*CD, Y=qb*P.S*(P.Cyb*b);
  let X=-D*Math.cos(a)+Lf*Math.sin(a), Z=-Lf*Math.cos(a)-D*Math.sin(a);
  // moments (standard axes); a stalled wing drops one side
