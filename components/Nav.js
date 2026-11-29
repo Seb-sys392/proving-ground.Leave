@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/lib/useUser';
 
-const LINKS = [['/play', 'Play'], ['/challenges', 'Challenges'], ['/garage', 'Garage'], ['/race', 'Race'], ['/leaderboard', 'Leaderboard'], ['/learn', 'Learn'], ['/lab', 'Suspension lab'], ['/engine', 'Engine lab']];
+const LINKS = [['/play', 'Play'], ['/challenges', 'Challenges'], ['/garage', 'Garage'], ['/race', 'Race'], ['/leaderboard', 'Leaderboard'], ['/learn', 'Learn'], ['/lab', 'Suspension lab'], ['/engine', 'Engine lab'], ['/tunnel', 'Wind tunnel']];
 const PLAY = ['/play', '/drive', '/ride', '/fly'];
 
 export default function Nav() {

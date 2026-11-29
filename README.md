@@ -11,6 +11,7 @@ Drive, ride, fly, race and learn engineering on real physics, in the browser.
 - **Race** – time trials with lap timing, splits, track limits, personal-best ghosts and a leaderboard; live multiplayer rooms over Supabase Realtime.
 - **Learn** – six modules (engines, suspension and dampers, tyres and dynamics, structures, motorcycles, flight) with interactive widgets and quizzes. Progress is saved per account.
 - **Suspension lab** and **Engine lab** – every linkage and bypass shock on a test rig; 31 piston, rotary and turbine engines.
+- **Wind tunnel** (`/tunnel`) – a WebGPU lattice-Boltzmann solver (D3Q19, Smagorinsky LES, momentum-exchange forces) in `lib/cfd`. It voxelises the game's aircraft, cars and bikes or an uploaded OBJ / STL / glTF and reports Cd, Cl and Cm with OpenFOAM `forceCoeffs` conventions (and writes a `forceCoeffs.dat`).
 
 Stack: Next.js 15 (App Router, JavaScript), React 19, three.js 0.160, Motion (`motion/react`), Supabase (auth, Postgres with row-level security, Realtime).
 

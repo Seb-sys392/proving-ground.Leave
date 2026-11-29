@@ -11,6 +11,7 @@ export default function Home() {
     ['/race', 'Race', 'Time trials against your best ghost and the leaderboard, or live races with friends in a room.'],
     ['/learn', 'Learn', 'Engines, suspension and dampers, tyres and dynamics, structures, motorcycles and flight. Lessons link into the simulator; quizzes save your progress.'],
     ['/lab', 'Labs', 'The suspension lab puts every linkage and bypass shock on a test rig; the engine lab runs 31 engines, from a two-stroke to a Merlin and a CFM56.'],
+    ['/tunnel', 'Wind tunnel', 'A GPU lattice-Boltzmann flow solver in your browser: smoke, pressure and drag around every aircraft, car and bike in the game, or your own OBJ / STL model, with OpenFOAM-style force coefficients.'],
   ];
   return (
     <>
