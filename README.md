@@ -1,12 +1,16 @@
 # Proving Ground
 
-Drive, race and learn vehicle engineering on real physics, in the browser.
+Drive, ride, fly, race and learn engineering on real physics, in the browser.
 
-- **Drive** – open world: circuit with raised corner kerbs, gravel stage, skid pad, desert whoops, jumps and rocks. Porsche 911 GT3, Holden VY Berlina wagon, Trophy Truck.
+- **Play** (`/play`) – one open world for every mode: a 2 km test area (circuit with raised kerbs, gravel stage, skid pad, desert whoops, jumps, rocks, airstrip) inside a 16 km world generated from a seed: cities, towns, villages, desert outposts, mountain hamlets, farms, factories, wind farms, radio masts, roads and an air force base. M shows the map, N makes a new world, O changes the time of day, H shows the controls.
+  - **Drive** – Porsche 911 GT3, Holden VY Berlina wagon, Trophy Truck, plus garage builds.
+  - **Ride** – six motorcycles on engine-lab engines; lean balance with a countersteering rider, friction-circle grip, wheelies and stoppies about the axles.
+  - **Fly** – Spitfire, radial trainer, RC jet (JetCat P100), Starfighter (J79), Hornet (2 × F404) and Raptor (2 × F119) with fly-by-wire and thrust vectoring, and a twin-jet airliner. Jet engines run the engine lab's gas-turbine model; pilots grey out and can G-LOC; loud cockpit warnings.
+- **Challenges** (`/challenges`) – quarter mile, desert jump, longest wheelie, runway top speed, Spitfire and airliner landings, time to 10,000 m, Mach 2 dash; personal bests and an online board.
+- **Garage** – rebuild an engine, write its fuel and ignition maps, set gearing and suspension, run it on the dyno, then drive it.
 - **Race** – time trials with lap timing, splits, track limits, personal-best ghosts and a leaderboard; live multiplayer rooms over Supabase Realtime.
-- **Learn** – four modules (engines, suspension and dampers, tyres and vehicle dynamics, engineering maths) with interactive widgets, the live engine models and quizzes. Progress is saved per account.
-- **Suspension lab** – 25 vehicles on a test rig: linkage kinematics, bypass shocks with check valves, valve-click and engine sound.
-- **Engine lab** – the single-zone combustion lab (served as its own page for now).
+- **Learn** – six modules (engines, suspension and dampers, tyres and dynamics, structures, motorcycles, flight) with interactive widgets and quizzes. Progress is saved per account.
+- **Suspension lab** and **Engine lab** – every linkage and bypass shock on a test rig; 31 piston, rotary and turbine engines.
 
 Stack: Next.js 15 (App Router, JavaScript), React 19, three.js 0.160, Motion (`motion/react`), Supabase (auth, Postgres with row-level security, Realtime).
 
@@ -18,8 +22,9 @@ The page controllers (`world.js`, `lab.js`) become `startWorld(opts, hooks)` and
 (`components/SimHost.js`, `World.js`, `Lab.js`) render the markup, start a controller on mount and stop it on unmount.
 Edit files in `tools/src`, then run the generator. Do not edit `lib/sim/core.js` by hand.
 
-`startWorld` options: `mode` (`free` | `trial` | `race`), `car`, `grid`, `laps`.
-Hooks: `onTick(lapInfo)`, `onLap(lap)`, `onFinish(result)`, `onSpawn`, `onBegin`, `onSettings`.
+`startWorld` options: `mode` (`free` | `trial` | `race` | `challenge`), `kind` (`car` | `bike` | `plane`), `car`, `ride`, `challenge`, `grid`, `laps`.
+The world seed is kept per browser in free play (`?seed=` picks one); every other mode uses seed 1.
+Hooks: `onTick(lapInfo)`, `onLap(lap)`, `onFinish(result)`, `onChallenge(result)`, `onSpawn`, `onBegin`, `onSettings`.
 The returned API adds remote and ghost cars (`addOther`, `pushState`, `removeOther`), `snapshot()`, `freeze()`, `release()`, `respawn(slot)`, `setCar(key)`.
 
 ## Multiplayer model

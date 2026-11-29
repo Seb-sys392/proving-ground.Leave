@@ -12,9 +12,9 @@ const START = {
 };
 function htmlFor(kind) {
   // the start buttons stay disabled until the simulator has loaded and wired them up
-  const base = WORLD_HTML.replace('id="go">', 'id="go" disabled>').replace('id="goQuiet">', 'id="goQuiet" disabled>');
+  const base = WORLD_HTML.replace(/id="go">[^<]*</, 'id="go" disabled>Loading the simulator…<').replace(/id="goQuiet">[^<]*</, 'id="goQuiet" disabled>Please wait<');
   const t = START[kind]; if (!t) return base;
-  return base.replace(/<h1>Proving ground<\/h1>\s*<p>[\s\S]*?<\/p>/, `<h1>${t[0]}</h1>\n   <p>${t[1]}</p>`).replace(/<div class="keys">[\s\S]*?<\/div>/, '<div class="keys"></div>').replace('Start driving (sound on)', t[2]);
+  return base.replace(/<h1>Proving ground<\/h1>\s*<p>[\s\S]*?<\/p>/, `<h1>${t[0]}</h1>\n   <p>${t[1]}</p>`).replace(/<div class="keys">[\s\S]*?<\/div>/, '<div class="keys"></div>');
 }
 
 /** The driving world with a React overlay layer on top. */
