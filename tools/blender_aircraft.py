@@ -259,17 +259,23 @@ def build(key, G):
                 ring_on(Rm, lambda a, b: onwing(a, b, 0.006), 0, 0.6*R0, 'white')
         out.append(Rm.write('skin_markings', coll, MT))
     # ---------- tailplane (fixed part ahead of the hinge, elevator behind it) ----------
-    tl = G['tail']; tx0, tc, span, tY = tl['tx0'], tl['tc'], tl['span'], tl['tY']; xh = tx0-tc*tl['hinge']; tt = T['tt']
-    def tsec(zf):
-        le = tx0-0.45*tc*zf; te = tx0-tc-(-0.05*tc)*zf if False else (tx0-tc)+(0.05*tc)*zf; return le, le-te, tY+0.02*u*zf
+    tl = G['tail']; tx0, tc, span, tY = tl['tx0'], tl['tc'], tl['span'], tl['tY']; hg = tl.get('hinge', 0.72); tt = T['tt']
+    leF, tipF, stab = tl.get('le', 0.45), tl.get('tip', 0.5), tl.get('stab', False)
+    def tsec(zf):    # leading edge, chord and height at a fraction of the semi-span
+        le = tx0-leF*tc*zf; return le, tc*(1-(1-tipF)*zf), tY+0.02*u*zf
     Tm = Mesh(); Em = Mesh()
     for side in (-1, 1):
         fixed, mov = [], []
         for k in range(13):
-            zf = k/12; le, ch, y = tsec(zf); z = side*span*zf*(0.97 if k == 12 else 1); ch_ = (le-xh)/max(ch, 1e-6)
-            fixed.append([(le-xc*ch, y+yc*ch, z) for xc, yc in airfoil(tt, 0, 0, max(0.3, min(0.9, ch_)))])
-            mov.append([(le-xc*ch, y+yc*ch, z) for xc, yc in airfoil(tt, 0, max(0.3, min(0.9, ch_)), 1.0)])
-        loft(Tm, fixed, lambda i, j: paint(fixed[i][j], 0.5)); loft(Em, mov, lambda i, j: paint(mov[i][j], 0.5))
+            zf = k/12; le, ch, y = tsec(zf); z = side*span*zf*(0.98 if k == 12 else 1)
+            if stab:   # all-moving: the whole surface turns on the pivot
+                mov.append([(le-xc*ch, y+yc*ch, z) for xc, yc in airfoil(tt, 0)])
+            else:
+                cut = hg   # hinge at a fixed fraction of the local chord, so it follows the sweep
+                fixed.append([(le-xc*ch, y+yc*ch, z) for xc, yc in airfoil(tt, 0, 0, cut)])
+                mov.append([(le-xc*ch, y+yc*ch, z) for xc, yc in airfoil(tt, 0, cut, 1.0)])
+        if fixed: loft(Tm, fixed, lambda i, j, L_=fixed: paint(L_[i][j], 0.5))
+        loft(Em, mov, lambda i, j, L_=mov: paint(L_[i][j], 0.5))
     out.append(Tm.write('skin_tailplane', coll, MT)); out.append(Em.write('ctl_elev', coll, MT))
     # ---------- fins (rudder behind the trailing edge, on the game's rudder hinge) ----------
     for fi, fin in enumerate(G['fins']):
