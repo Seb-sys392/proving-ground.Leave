@@ -100,9 +100,9 @@ CARS = {
     'gt3': dict(file='2023_porsche_911_gt3_r_rennsport.glb', up=1, fwd=2, lat=0, wheel=lambda m: 'wheel1a' in m.lower(),
                 cls=cls_porsche, game=dict(xF=1.5224, xR=-0.9376, h=0.44, rt=0.36, track=1.595, tyre_w=0.27),
                 # the race car's wing is merged into its body mesh: cut it out by a box (reference units) and build our own
-                wingbox=lambda P: (P[:, 1] > 0.0096) & (P[:, 2] < -0.0183), ns=300, nj=73, smooth=2, glass_close=2, lowpoly=True, med=9),
+                wingbox=lambda P: (P[:, 1] > 0.0096) & (P[:, 2] < -0.0183), ns=300, nj=73, smooth=2, glass_close=2, lowpoly=True, med=9, blender_body=True),
     'vy': dict(file='holden_adventra_lx6_vz_2005.glb', up=2, fwd=1, lat=0, wheel=lambda m: m.lower() == 'tire', cls=cls_adventra,
-               game=dict(xF=1.3738, xR=-1.5662, h=0.56, rt=0.33, track=1.575, tyre_w=0.23), wingbox=None, paint_cladding=True, body_dy=-0.05, lowpoly=True, med=7),
+               game=dict(xF=1.3738, xR=-1.5662, h=0.56, rt=0.33, track=1.575, tyre_w=0.23), wingbox=None, paint_cladding=True, body_dy=-0.05, lowpoly=True, med=7, blender_body=True),
     'tt': dict(file='trophy_truck.glb', up=1, fwd=2, lat=0, fs=1.0, wheel=lambda m: m.lower() == 'tiretexture', cls=cls_truck,
                game=dict(xF=1.548, xR=-1.522, h=0.85, rt=0.50, track=2.18, tyre_w=0.345), wingbox=None, lowpoly=True, med=7, ns=260, colcls=True, ys='tyre',
                node_ok=lambda n: n.startswith(('Body_', 'bodypanels_Carbon', 'Door Nets')),
@@ -930,6 +930,79 @@ def smooth_normals_split(V, F, FL):
     return parts
 
 
+def blender_body(path):
+    """Body mesh from the Blender pass: welded vertices, and the class of each face (its material name in Blender:
+    the outermost reference surface along the face normal)."""
+    import decimate as dm
+    P = load_glb(path); T = np.concatenate([p['tri'] for p in P]); FLr = np.concatenate([[p['mat']] * len(p['tri']) for p in P])
+    key = np.round(T.reshape(-1, 3) / 2e-4).astype(np.int64); _, idx, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    V = T.reshape(-1, 3)[idx]; F = inv.reshape(-1, 3); ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])
+    return V, F[ok], FLr[ok].astype(object)
+
+
+def tidy_classes(F, FL, rounds=4):
+    """Glass and lamp faces take the body colour around them (the reference outlines are drawn on top), then lone faces
+    follow their neighbours so colour edges run clean."""
+    from collections import defaultdict
+    ed = defaultdict(list)
+    for fi, f in enumerate(F):
+        for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])): ed[(min(a, b), max(a, b))].append(fi)
+    nb = [[] for _ in range(len(F))]
+    for fs in ed.values():
+        for a in fs:
+            for b in fs:
+                if a != b: nb[a].append(b)
+    body = {'paint', 'trim', 'chrome'}; FL = FL.copy()
+    for _ in range(30):   # fill glass and lamps with the surrounding body colour
+        todo = [fi for fi in range(len(F)) if FL[fi] not in body]
+        if not todo: break
+        ch = 0
+        for fi in todo:
+            nbc = [FL[q] for q in nb[fi] if FL[q] in body]
+            if nbc: FL[fi] = max(set(nbc), key=nbc.count); ch += 1
+        if not ch: break
+    FL = np.where(np.isin(FL, list(body)), FL, 'trim').astype(object)
+    for _ in range(rounds):
+        new = FL.copy()
+        for fi in range(len(F)):
+            nbc = [FL[q] for q in nb[fi]]
+            if len(nbc) >= 2 and FL[fi] not in nbc: new[fi] = max(set(nbc), key=nbc.count)
+            elif len(nbc) == 3 and nbc.count(FL[fi]) == 1:
+                o = [c for c in nbc if c != FL[fi]]
+                if o[0] == o[1]: new[fi] = o[0]
+        FL = new
+    return FL
+
+
+def classify_faces(V, F, T, L, k=10):
+    """Colour class of each body face from the nearest reference faces (paint, trim, chrome), then tidied over neighbours."""
+    from scipy.spatial import cKDTree
+    body = np.isin(L, ['paint', 'trim', 'chrome', 'carbon'])
+    Lb = np.where(L[body] == 'carbon', 'trim', L[body]); Cb = T[body].mean(1)
+    tree = cKDTree(Cb); C = V[F].mean(1); d, ix = tree.query(C, k=k)
+    names = ['paint', 'trim', 'chrome']; sc = np.zeros((len(F), 3))
+    for j, nm in enumerate(names): sc[:, j] = ((Lb[ix] == nm) / (d + 0.005)).sum(1)
+    lab = sc.argmax(1)
+    # face neighbours through shared edges; a face follows the clear majority around it
+    from collections import defaultdict
+    ed = defaultdict(list)
+    for fi, f in enumerate(F):
+        for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])): ed[(min(a, b), max(a, b))].append(fi)
+    nb = [[] for _ in F]
+    for fs in ed.values():
+        for a in fs:
+            for b in fs:
+                if a != b: nb[a].append(b)
+    for _ in range(3):
+        new = lab.copy()
+        for fi in range(len(F)):
+            if not nb[fi]: continue
+            cnt = np.bincount(lab[nb[fi]], minlength=3)
+            if cnt.max() >= 2 and cnt.argmax() != lab[fi] and cnt[lab[fi]] == 0: new[fi] = cnt.argmax()
+        lab = new
+    return np.array([names[i] for i in lab], dtype=object)
+
+
 def build_decimated(key, ref_dir, out_dir):
     """Low-poly model straight from the reference (only for references whose licence allows derived models)."""
     import decimate as dm
@@ -956,15 +1029,21 @@ def build(key, ref_dir, out_dir):
     P0, Tp = rings_polar(secs, nj=C.get('nj', 49), med=C.get('med', 13), smooth=C.get('smooth', 1), game=info['game'])
     globals()['_TL'] = (T, L)
     V, F, FL = build_mesh(secs, P0, Tp, {**info['opts'], 'game': info['game']})
+    if os.environ.get('BODY_OUT'):   # the lofted body alone, as the cage for the Blender pass
+        write_glb(os.path.join(os.environ['BODY_OUT'], key + '_cage.glb'), [('cage', 'paint', V, F)], flat=False)
+    bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blender_bodies', key + '_body.glb')
+    if C.get('blender_body') and os.path.exists(bp):   # body shape from the Blender pass (cage shrink-wrapped onto the reference)
+        V, F, FL = blender_body(bp); FL = tidy_classes(F, FL)
     dec, panes = feature_decals(T, L, V, F, key) if C.get('lowpoly') else ([], [])
     if panes:   # body faces fully under a pane or lamp take its class (nothing else shows through it)
         import cv2
         for pc, o, u, w, n, P2 in panes:
             inside = np.ones(len(F), bool)
-            for c_ in range(3):   # whole face inside the outline
+            small = np.max(np.linalg.norm(V[F] - V[F][:, [1, 2, 0]], axis=2), 1) < 0.08
+            for c_ in (range(3) if pc == 'glass' else ('c',)):   # glass: whole face inside; lamps: centre inside (small faces only)
                 q = (V[F[:, c_]] if c_ != 'c' else V[F].mean(1)) - o; d2 = np.stack([q @ u, q @ w], 1).astype(np.float32); near = np.abs(q @ n) < 0.15
                 ins = np.array([cv2.pointPolygonTest(P2, (float(a_), float(b_)), False) >= 0 for a_, b_ in d2])
-                inside &= ins & near
+                inside &= ins & near & (small if c_ == 'c' else True)
             FL = np.where(inside, pc, FL).astype(object)
     parts = smooth_normals_split(V, F, FL)
     parts += dec

@@ -43,6 +43,11 @@ part by part, about 1/3 to 1/6 of the triangles), which its CC BY 4.0 licence al
 re-scaled to the game's wheelbase and tyres, interior and running gear removed, recoloured.
 - [Trophy Truck](https://sketchfab.com/3d-models/trophy-truck-f7330976b5684a66b08bb1298b0b83b0) by DR1KING100K, CC BY 4.0
 
+The GT3 and VY bodies also get a Blender pass (`tools/blender_carbody.py`): our lofted body is subdivided, laid on the
+reference's outer surface, smoothed and decimated to about 6,000 triangles; each face takes the colour of the reference
+surface above it, and colour edges are straightened before the decimation. The results live in `tools/blender_bodies/`
+and `car_skin.py` adds the window, lamp and fascia outlines on top.
+
 `tools/aircraft_skin.py` runs the aircraft skin generator without Blender (same output as `tools/blender_aircraft.py`).
 
 ### 3D models made in Blender
