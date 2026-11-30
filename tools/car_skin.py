@@ -488,21 +488,56 @@ def lowpoly(P, S, classes, best, Tp, game=None):
             if keep.sum() > deg + 2: c = np.polyfit(xs[keep], ys[keep], deg)
         return lambda x: np.polyval(c, x)
     inside = (side[:, 0] > x_r) & (side[:, 0] < x_f) if len(side) else np.zeros(0, bool)
-    belt = fit(side[inside, 0], side[inside, 1]) if len(side) else (lambda x: np.asarray(x) * 0 + np.median(top) - 0.35)
+    belt_f = fit(side[inside, 0], side[inside, 1]) if len(side) else (lambda x: np.asarray(x) * 0 + np.median(top) - 0.35)
     under = (side[:, 0] > x_C) & (side[:, 0] < x_A) if len(side) else np.zeros(0, bool)
-    roof = fit(side[under, 0], side[under, 2]) if len(side) else (lambda x: np.asarray(x) * 0 + np.median(top) - 0.05)
+    roof_f = fit(side[under, 0], side[under, 2]) if len(side) else (lambda x: np.asarray(x) * 0 + np.median(top) - 0.05)
+    # ---- side windows: the outline of the reference side glass, seen from the side ----
+    Tref, Lref = globals().get('_TL', (None, None)); has = np.zeros(ns, bool); ylo = np.full(ns, np.nan); yhi = np.full(ns, np.nan)
+    if Tref is not None and (Lref == 'glass').any():
+        Tg = Tref[Lref == 'glass']; nrm = np.cross(Tg[:, 1] - Tg[:, 0], Tg[:, 2] - Tg[:, 0]); nl = np.linalg.norm(nrm, axis=1) + 1e-12
+        Tg = Tg[(np.abs(nrm[:, 2]) / nl > 0.5) & (Tg.mean(1)[:, 2] > 0.2)]
+        if len(Tg):
+            uv = [(u, v) for u in np.linspace(0, 1, 7) for v in np.linspace(0, 1, 7) if u + v <= 1.0001]
+            pts = np.concatenate([Tg[:, 0] + u * (Tg[:, 1] - Tg[:, 0]) + v * (Tg[:, 2] - Tg[:, 0]) for u, v in uv])
+            cell = 0.012; x0g, y0g = X.min() - 0.05, bot.min() - 0.05
+            nxg = int((X.max() - x0g + 0.1) / cell) + 1; nyg = int((top.max() - y0g + 0.1) / cell) + 1; M = np.zeros((nxg, nyg), bool)
+            ix = ((pts[:, 0] - x0g) / cell).astype(int); iy = ((pts[:, 1] - y0g) / cell).astype(int)
+            ok = (ix >= 0) & (ix < nxg) & (iy >= 0) & (iy < nyg); M[ix[ok], iy[ok]] = True
+            M = ndimage.binary_opening(ndimage.binary_fill_holes(ndimage.binary_closing(M, iterations=1)), iterations=1)
+            for i in range(ns):
+                w_ = np.where(M[min(nxg - 1, max(0, int((X[i] - x0g) / cell)))])[0]
+                if len(w_) >= 3: has[i] = True; ylo[i] = y0g + (w_.min() + 0.5) * cell; yhi[i] = y0g + (w_.max() + 0.5) * cell
+    has = ndimage.binary_opening(has, iterations=1)
+    if has.sum() > 6:
+        gi = np.where(has)[0]; o = np.argsort(X[gi]); gi = gi[o]; xs_g = X[gi]
+        lo_s = ndimage.uniform_filter1d(ndimage.median_filter(ylo[gi], 5, mode='nearest'), 5, mode='nearest')
+        hi_s = ndimage.uniform_filter1d(ndimage.median_filter(yhi[gi], 5, mode='nearest'), 5, mode='nearest')
+        x_df, x_dr = float(xs_g.max()), float(xs_g.min())
+        core = (xs_g > x_dr + 0.12 * (x_df - x_dr)) & (xs_g < x_df - 0.12 * (x_df - x_dr))   # belt: one smooth line under the glass
+        bf = fit(xs_g[core], lo_s[core], 2) if core.sum() > 5 else (lambda x: np.interp(x, xs_g, lo_s))
+        belt = lambda x: float(bf(np.clip(x, x_dr, x_df))); top_c = lambda x: max(float(np.interp(x, xs_g, hi_s)), belt(x))
 
-    def roof_edge(x):   # roof line, sloping down the A and C pillars to the sill
-        if x >= x_A: t = np.clip((x - x_A) / max(1e-6, x_f - x_A), 0, 1); return (1 - t) * roof(x_A) + t * belt(x_f)
-        if x <= x_C: t = np.clip((x_C - x) / max(1e-6, x_C - x_r), 0, 1); return (1 - t) * roof(x_C) + t * belt(x_r)
-        return roof(x)
-    # side window openings along the sill-to-roof band: glass where most of the band is glass
-    gfrac = np.zeros(ns)
-    for i in range(ns):
-        if not (x_r < X[i] < x_f) or gl < 0: continue
-        yb, yr_ = float(belt(X[i])), float(roof_edge(X[i])); js_ = [j for j in range(jm[i], nj) if yb < Yr[i, j] < yr_]
-        if js_: gfrac[i] = np.mean(Bc[i, js_] == gl)
-    sg = ndimage.binary_opening(ndimage.binary_closing(gfrac > 0.5, iterations=2), iterations=2)
+        def roof_edge(x):   # top of the side glass; beyond the glass it runs down the pillars to the window bases
+            if x_dr <= x <= x_df: return top_c(x)
+            if x > x_df: t = np.clip((x - x_df) / max(1e-6, x_f - x_df), 0, 1); return (1 - t) * top_c(x_df) + t * belt(x_f)
+            t = np.clip((x_dr - x) / max(1e-6, x_dr - x_r), 0, 1); return (1 - t) * top_c(x_dr) + t * belt(x_r)
+        sg = has.copy()
+    else:
+        belt, roof = belt_f, roof_f
+
+        def roof_edge(x):   # roof line, sloping down the A and C pillars to the sill
+            if x >= x_A: t = np.clip((x - x_A) / max(1e-6, x_f - x_A), 0, 1); return (1 - t) * roof(x_A) + t * belt(x_f)
+            if x <= x_C: t = np.clip((x_C - x) / max(1e-6, x_C - x_r), 0, 1); return (1 - t) * roof(x_C) + t * belt(x_r)
+            return roof(x)
+        gfrac = np.zeros(ns)
+        for i in range(ns):
+            if not (x_r < X[i] < x_f) or gl < 0: continue
+            yb, yr_ = float(belt(X[i])), float(roof_edge(X[i])); js_ = [j for j in range(jm[i], nj) if yb < Yr[i, j] < yr_]
+            if js_: gfrac[i] = np.mean(Bc[i, js_] == gl)
+        sg = ndimage.binary_opening(ndimage.binary_closing(gfrac > 0.5, iterations=2), iterations=2)
+    if os.environ.get('DBG'):
+        ed = [round(float(X[k]), 3) for k in range(1, ns) if has[k] != has[k - 1]]; print('DLO edges', ed, file=sys.stderr)
+    if os.environ.get('DBG'): print('DLO', has.sum(), 'x', (round(x_dr, 3), round(x_df, 3)) if has.sum() > 6 else None, 'ws', ws, 'rw', rw, file=sys.stderr)
     # ---- lines along the car on dense stations ----
     def fit(xs, ys, deg=2):
         if len(xs) < deg + 3: return lambda x: np.full_like(np.asarray(x, float), np.median(ys) if len(ys) else 0.0)
@@ -515,7 +550,28 @@ def lowpoly(P, S, classes, best, Tp, game=None):
     yrk = bot + 0.18 * np.median(Hs[mid])                        # rocker: a fixed height over the floor
     ysh_raw = np.array([Yr[i, jm[i]] for i in range(ns)])
     ysh = fit(X[mid], ysh_raw[mid], 2)(X)                                   # shoulder: one smooth curve
-    if game: ysh = np.maximum(ysh, game['rt'] - game['h'] + game['rt'] + 0.05 + 0.08)   # always above the wheel-arch line
+    arches = []
+    if game:   # wheel-arch outlines measured from the reference: opening radius r(theta) round each wheel, 0 = front, 90 = top
+        Tref = globals().get('_TL', (None,))[0]; yw = game['rt'] - game['h']; th = np.radians(np.arange(0, 181, 15))
+        Q = np.concatenate([Tref.reshape(-1, 3), Tref.mean(1), (Tref[:, 0] + Tref[:, 1]) / 2, (Tref[:, 1] + Tref[:, 2]) / 2]) if Tref is not None else np.zeros((0, 3))
+        Q = Q[np.abs(Q[:, 2]) > game['track'] / 2 - 0.75 * game['tyre_w']]
+        for xa in (game['xF'], game['xR']):
+            d = np.hypot(Q[:, 0] - xa, Q[:, 1] - yw); ph = np.arctan2(Q[:, 1] - yw, Q[:, 0] - xa)
+            ok = (d > 0.97 * game['rt']) & (d < game['rt'] + 0.35); r = np.full(len(th), np.nan)
+            for n_, t_ in enumerate(th):
+                m_ = ok & (np.abs(np.angle(np.exp(1j * (ph - t_)))) < np.radians(8))
+                if m_.sum() >= 3: r[n_] = np.percentile(d[m_], 4)
+            if np.isnan(r).all(): r[:] = game['rt'] + 0.05
+            r = np.where(np.isnan(r), np.nanmedian(r), r); r = ndimage.median_filter(r, 3, mode='nearest'); r = ndimage.uniform_filter1d(r, 3, mode='nearest')
+            r = np.maximum(r, game['rt'] + 0.025)
+            ax, ay = xa + r * np.cos(th), yw + r * np.sin(th)      # x falls from the front edge to the rear edge
+            arches.append(dict(xa=xa, yw=yw, x0=float(ax[0]), x1=float(ax[-1]), ax=ax, ay=ay, top=float(ay.max())))
+            if os.environ.get('DBG'): print('ARCH', round(xa, 3), 'r(0..180)=', np.round(r, 3).tolist(), file=sys.stderr)
+        for A in arches:   # shoulder above each arch outline (fender over the wheel), blended out over 0.25 m
+            ya = np.interp(np.clip(X, A['x1'], A['x0']), A['ax'][::-1], A['ay'][::-1]) + 0.045
+            dx_ = np.maximum(0, np.maximum(A['x1'] - X, X - A['x0'])); w_ = np.clip(1 - dx_ / 0.35, 0, 1); w_ = w_ * w_ * (3 - 2 * w_)
+            ysh = np.where(w_ > 0, np.maximum(ysh, ysh + w_ * (ya - ysh)), ysh)
+    yarc = lambda A, x: float(np.interp(x, A['ax'][::-1], A['ay'][::-1]))
     ysh = np.clip(ysh, yrk + 0.05, top - 0.04)
     # ---- stations ----
     y_arch = (game['rt'] - game['h'] + game['rt'] + 0.05) if game else None
@@ -526,15 +582,19 @@ def lowpoly(P, S, classes, best, Tp, game=None):
         if sg[k] != sg[k - 1]: Ic.add(k)
     for i in range(ns):
         if (X[i] > X.max() - 0.4 or X[i] < X.min() + 0.4) and i % 7 == 0: Ic.add(i)
-    if game:
-        for xa in (game['xF'], game['xR']):
-            for t in np.linspace(-1, 1, 5): Ic.add(int(np.argmin(np.abs(X - (xa + t * (game['rt'] + 0.06))))))
+    arch_set = set()
+    for A in arches:   # arch outline columns: only the low part of the body uses them (upper panels stay large)
+        for xv in A['ax']: arch_set.add(int(np.argmin(np.abs(X - xv))))
+        for xv in (A['x0'], A['xa'], A['x1']): Ic.add(int(np.argmin(np.abs(X - xv))))
+    major_set = set(Ic)
+    Ic |= arch_set
     Ic = sorted(i for i in Ic if i_lo <= i <= i_hi)
     while True:
         gaps = [(X[a] - X[b], a, b) for a, b in zip(Ic[:-1], Ic[1:])]; g, a, b = max(gaps)
         if g <= 0.32 or b - a < 2: break
         Ic.append((a + b) // 2); Ic = sorted(set(Ic))
     # ---- key points on every dense station, smoothed along the car ----
+    ytc = avg(Yr[:, -1], 9)
     def keypts(i):
         x = X[i]; tb = top[i]; b0 = bot[i]; yk = min(yrk[i], ysh[i] - 0.03); gh = x_r <= x <= x_f
         yb = min(float(belt(np.clip(x, x_r, x_f))), tb - 0.03); yb = max(yb, ysh[i] + 0.02)
@@ -542,16 +602,21 @@ def lowpoly(P, S, classes, best, Tp, game=None):
         ymid1 = float(np.clip(y_arch, yk + 0.03, ysh[i] - 0.02)) if y_arch is not None else (yk + ysh[i]) / 2   # wheel-arch line
         ymid2 = (yb + yre) / 2; zre = z_at(i, yre)
         return [(0.0, b0), (0.75 * z_at(i, b0 + 0.03), b0), (z_at(i, yk), yk), (z_at(i, ymid1), ymid1), (z_at(i, ysh[i]), ysh[i]),
-                (z_at(i, yb), yb), (z_at(i, ymid2), ymid2), (zre, yre), (0.5 * zre, max(yre, y_top_at(i, 0.5 * zre))), (0.0, tb)]
+                (z_at(i, yb), yb), (z_at(i, ymid2), ymid2), (zre, yre), (0.5 * zre, max(yre, y_top_at(i, 0.5 * zre))), (0.0, max(min(ytc[i], tb), yre - 0.04))]   # centre: real height (bonnet dip between fenders)
     def convex(Ki):   # push the side points out to the convex outline of the half-section (no dents, clean facets)
-        ys = Ki[1:, 1]; zs = Ki[1:, 0]; pts = sorted(zip(ys, zs)); hull = []
+        ys = Ki[1:8, 1]; zs = Ki[1:8, 0]; pts = sorted(zip(ys, zs)); hull = []
         for q in pts:
             while len(hull) >= 2 and (hull[-1][0] - hull[-2][0]) * (q[1] - hull[-2][1]) - (hull[-1][1] - hull[-2][1]) * (q[0] - hull[-2][0]) >= 0: hull.pop()
             hull.append(q)
         hy = np.array([h[0] for h in hull]); hz = np.array([h[1] for h in hull])
-        if len(hy) >= 2: Ki[2:-1, 0] = np.maximum(Ki[2:-1, 0], np.interp(Ki[2:-1, 1], hy, hz))
+        if len(hy) >= 2: Ki[2:7, 0] = np.maximum(Ki[2:7, 0], np.interp(Ki[2:7, 1], hy, hz))
         return Ki
     K = np.array([convex(np.array(keypts(i))) for i in range(ns)])        # ns x 10 x (z, y)
+    for A in arches:   # the reference is open at the arches: bridge the low lines across them
+        zone = (X > A['x1'] - 0.06) & (X < A['x0'] + 0.06); idx = np.where(~zone)[0]
+        if zone.any() and len(idx) > 2:
+            for k in (1, 2, 3):
+                for c in (0, 1): K[zone, k, c] = np.interp(np.where(zone)[0], idx, K[idx, k, c])
     for c in (0, 1):
         K[:, :, c] = ndimage.median_filter(K[:, :, c], size=(9, 1), mode='nearest')
         K[:, :, c] = savgol_filter(K[:, :, c], 31, 3, axis=0, mode='interp')   # long smooth lines, ends keep their shape
@@ -560,16 +625,36 @@ def lowpoly(P, S, classes, best, Tp, game=None):
     for i in range(ns):
         d = (Zr[i][None, :] - K[i, :, 0][:, None]) ** 2 + (Yr[i][None, :] - K[i, :, 1][:, None]) ** 2; jk[i] = np.argmin(d, 1)
     rows = [[(X[i], K[i, k, 1], K[i, k, 0]) for k in range(K.shape[1])] for i in Ic]
+    major = [a_ for a_, i in enumerate(Ic) if i in major_set or i not in arch_set]
     if os.environ.get('DBG'):
         ia = int(np.argmin(np.abs(X - game['xF']))); print('DBG', game, 'y_arch', y_arch, 'K at front axle (z,y):', np.round(K[ia], 3).tolist(), file=sys.stderr)
     right = np.array(rows); ks = right.shape[1]
     for _ in range(1):   # a light relax along the car
         rr = right.copy(); rr[1:-1] = 0.25 * right[:-2] + 0.5 * right[1:-1] + 0.25 * right[2:]; rr[..., 0] = right[..., 0]; right = rr
-    if game:   # wheel arches
-        zin = game['track'] / 2 - game['tyre_w'] / 2 - 0.035; ra = game['rt'] + 0.05; yw = game['rt'] - game['h']
-        for xa in (game['xF'], game['xR']):
-            dx = right[..., 0] - xa; ytop_ = yw + np.sqrt(np.maximum(0, ra * ra - dx * dx)); m = (np.abs(dx) < ra) & (right[..., 1] < ytop_ + 0.015) & (right[..., 2] > zin) & (np.arange(right.shape[1]) < 4)[None, :]
-            right[..., 2] = np.where(m, zin, right[..., 2])
+    for a_ in range(len(Ic)):   # minor columns: upper points on the straight line between the major neighbours (no cracks)
+        if a_ in major: continue
+        pa = max(m_ for m_ in major if m_ < a_); pb = min(m_ for m_ in major if m_ > a_)
+        t = (right[a_, 0, 0] - right[pa, 0, 0]) / (right[pb, 0, 0] - right[pa, 0, 0])
+        right[a_, 4:] = (1 - t) * right[pa, 4:] + t * right[pb, 4:]; right[a_, 4:, 0] = right[a_, 0, 0]
+
+    def z_on(a_, y):   # body half-width of column a_ at height y (from its lower key points)
+        ys_, zs_ = right[a_, 1:6, 1], right[a_, 1:6, 0 + 2]; o_ = np.argsort(ys_); return float(np.interp(y, ys_[o_], zs_[o_]))
+    arch_cols = []
+    for A in arches:   # columns inside an arch: the low points sit on the arch outline; the edge columns get the arch ends
+        cols = [a_ for a_ in range(len(Ic)) if A['x1'] - 0.012 <= right[a_, 0, 0] <= A['x0'] + 0.012]
+        if len(cols) < 3: continue
+        lo, hi = min(cols), max(cols)
+        for a_ in cols:
+            x = right[a_, 0, 0]
+            if a_ in (lo, hi):   # arch end on key 2, the floor edge below it
+                y = float(A['ay'][0] if abs(x - A['x0']) < abs(x - A['x1']) else A['ay'][-1])
+                right[a_, 2] = (x, y, z_on(a_, y))
+                if right[a_, 1, 1] > y - 0.04: yy = y - 0.04; right[a_, 1] = (x, yy, z_on(a_, yy))
+                if right[a_, 3, 1] < y + 0.03: yy = y + 0.03; right[a_, 3] = (x, yy, z_on(a_, yy))
+            else:   # arch outline on key 2; the arch line (key 3) stays unless the outline is above it
+                y = yarc(A, x); p_ = (x, y, z_on(a_, y)); right[a_, 1] = right[a_, 2] = p_
+                if right[a_, 3, 1] < y + 0.01: right[a_, 3] = p_
+        arch_cols.append((lo, hi))
     left = right[:, -2:0:-1].copy(); left[..., 2] *= -1
     Vg = np.concatenate([right, left], 1); nr = Vg.shape[1]; V = Vg.reshape(-1, 3); ni = len(Ic)
     # ---- face classes ----
@@ -581,14 +666,15 @@ def lowpoly(P, S, classes, best, Tp, game=None):
             a_, b_ = sorted((jk[i, k], jk[i, k1])); sc += S[:, i, a_:b_ + 1].sum(1)
         return sc
     F, FL = [], []
-    for a in range(ni - 1):
-        i0, i1 = Ic[a], Ic[a + 1]; xm = (X[i0] + X[i1]) / 2
-        for b in range(nr):
-            k = b if b < ks - 1 else nr - 1 - b
-            ya = (right[a, k, 1] + right[a + 1, k, 1]) / 2; yb_ = (right[a, min(k + 1, ks - 1), 1] + right[a + 1, min(k + 1, ks - 1), 1]) / 2
+    pairs_all = [(a, a + 1) for a in range(ni - 1)]; pairs_major = list(zip(major[:-1], major[1:]))
+    for b in range(nr):
+        k = b if b < ks - 1 else nr - 1 - b
+        for a, a1 in (pairs_major if k >= 4 else pairs_all):
+            i0, i1 = Ic[a], Ic[a1]; xm = (X[i0] + X[i1]) / 2
+            ya = (right[a, k, 1] + right[a1, k, 1]) / 2; yb_ = (right[a, min(k + 1, ks - 1), 1] + right[a1, min(k + 1, ks - 1), 1]) / 2
             if k <= 1: l = 'trim'
             elif k in (5, 6) and x_r < xm < x_f:      # side window band
-                l = 'glass' if sg[i0:i1 + 1].mean() >= 0.5 else None
+                l = 'glass' if sg[min(i0, i1):max(i0, i1)].mean() >= 0.5 else None
             elif k >= 7 and ((ws and x_A <= xm <= x_f) or (rw and x_r <= xm <= x_C)):
                 l = 'glass'
             elif k >= 7 and x_C < xm < x_A: l = 'paint'
@@ -598,8 +684,44 @@ def lowpoly(P, S, classes, best, Tp, game=None):
                 near_end = xm > X[Ic[0]] - 0.4 or xm < X[Ic[-1]] + 0.4 if X[Ic[0]] > X[Ic[-1]] else xm < X[Ic[0]] + 0.4 or xm > X[Ic[-1]] - 0.4
                 if False and near_end and lamps and sc[lamps].max() >= 0.3 * max(1e-9, sc.sum()): l = classes[lamps[int(np.argmax(sc[lamps]))]]
                 else: l = classes[body[int(np.argmax(sc[body]))]] if body else 'paint'
-            v0, v1, v2, v3 = a * nr + b, a * nr + (b + 1) % nr, (a + 1) * nr + (b + 1) % nr, (a + 1) * nr + b
+            if k <= 1 and any(lo <= a and a1 <= hi for lo, hi in arch_cols): continue   # arch opening
+            v0, v1, v2, v3 = a * nr + b, a * nr + (b + 1) % nr, a1 * nr + (b + 1) % nr, a1 * nr + b
             F += [(v0, v1, v2), (v0, v2, v3)]; FL += [l, l]
+    if game and arch_cols:   # wheel wells: a return round the opening, an inner wall behind the tyre and a floor strip
+        zin = game['track'] / 2 - game['tyre_w'] / 2 - 0.03; Vl = [V]; nV = len(V)
+
+        def addv(p):
+            nonlocal nV
+            Vl.append(np.array([p], float)); nV += 1; return nV - 1
+
+        def tri(i0, i1, i2, want, lab='trim'):
+            P_ = np.vstack(Vl)
+            n_ = np.cross(P_[i1] - P_[i0], P_[i2] - P_[i0])
+            F.append((i0, i1, i2) if n_ @ want >= 0 else (i0, i2, i1)); FL.append(lab)
+        for (lo, hi), A in zip(arch_cols, arches):
+            for sg_ in (1, -1):
+                def vid(a_, k):   # the existing body vertex for column a_, key k on this side
+                    return a_ * nr + (k if sg_ > 0 else (nr - k) % nr)
+                def P(i_): return np.vstack(Vl)[i_]
+                inn = {}
+                for a_ in range(lo, hi + 1):
+                    ks_ = (1, 2) if a_ in (lo, hi) else (2,)
+                    for k in ks_:
+                        q = P(vid(a_, k)).copy(); q[2] = sg_ * zin; inn[(a_, k)] = addv(q)
+                    q = P(vid(a_, 0)).copy(); q[2] = sg_ * zin; inn[(a_, 0)] = addv(q)
+                for a_ in range(lo, hi):   # return along the arch outline, facing the wheel
+                    o0, o1 = vid(a_, 2), vid(a_ + 1, 2); i0, i1 = inn[(a_, 2)], inn[(a_ + 1, 2)]
+                    c_ = (P(o0) + P(o1)) / 2; want = np.array([A['xa'] - c_[0], A['yw'] - c_[1], 0.0])
+                    tri(o0, o1, i1, want); tri(o0, i1, i0, want)
+                    w_ = np.array([0, 0, sg_], float)   # inner wall
+                    tri(i0, i1, inn[(a_ + 1, 0)], w_); tri(i0, inn[(a_ + 1, 0)], inn[(a_, 0)], w_)
+                    fl = np.array([0, -1.0, 0])   # floor strip under the well
+                    tri(inn[(a_, 0)], inn[(a_ + 1, 0)], vid(a_ + 1, 0), fl); tri(inn[(a_, 0)], vid(a_ + 1, 0), vid(a_, 0), fl)
+                for a_ in (lo, hi):   # front and rear faces of the well, from the floor edge up to the arch end
+                    want = np.array([A['xa'] - P(vid(a_, 2))[0], 0, 0.0])
+                    for k in (1,):
+                        tri(vid(a_, k), vid(a_, k + 1), inn[(a_, k + 1)], want); tri(vid(a_, k), inn[(a_, k + 1)], inn[(a_, k)], want)
+        V = np.vstack(Vl)
     for a, rev, ii in ((0, True, Ic[0]), (ni - 1, False, Ic[-1])):   # end caps: strips straight across the car, no fan
         o = a * nr; lab = lambda k: (lambda sc: 'trim' if sc.sum() <= 0 else classes[int(np.argmax(sc))])(under_face(max(0, ii - 2), min(ns - 1, ii + 2), k))
         quads = [(o + 0, o + 1, o + nr - 1, None, 0)] + [(o + k, o + k + 1, o + nr - k - 1, o + nr - k, k) for k in range(1, ks - 2)] + [(o + ks - 2, o + ks - 1, o + ks, None, ks - 2)]
@@ -623,8 +745,8 @@ def build(key, ref_dir, out_dir):
     T, L, Wg, info = measure(key, ref_dir)
     C = CARS[key]; secs = sections(T, L, ns=C.get('ns', 220), nk=C.get('nk', 72))
     P0, Tp = rings_polar(secs, nj=C.get('nj', 49), med=C.get('med', 13), smooth=C.get('smooth', 1), game=info['game'])
-    V, F, FL = build_mesh(secs, P0, Tp, {**info['opts'], 'game': info['game']})
     globals()['_TL'] = (T, L)
+    V, F, FL = build_mesh(secs, P0, Tp, {**info['opts'], 'game': info['game']})
     parts = smooth_normals_split(V, F, FL)
     if C.get('lowpoly'): parts += lamp_decals(T, L, V, F, ('head', 'ind') if key == 'gt3' else ('head', 'tail', 'ind'))
     bar = light_bar(T, L, V) if key == 'gt3' else None
