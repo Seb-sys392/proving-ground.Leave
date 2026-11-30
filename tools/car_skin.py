@@ -34,7 +34,15 @@ def load_glb(path):
         T = np.eye(4); T[:3, 3] = nd.get('translation', [0, 0, 0]); x, y, z, w = nd.get('rotation', [0, 0, 0, 1])
         R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
         M = np.eye(4); M[:3, :3] = R; return T @ M @ np.diag(list(nd.get('scale', [1, 1, 1])) + [1])
-    out = []
+    out = []; texc = {}
+
+    def tex(ti):   # base colour image of a texture (decoded once)
+        if ti not in texc:
+            import cv2
+            im = J['images'][J['textures'][ti]['source']]; bv = J['bufferViews'][im['bufferView']]; o = bv.get('byteOffset', 0)
+            a = cv2.imdecode(np.frombuffer(B[o:o + bv['byteLength']], np.uint8), cv2.IMREAD_COLOR)
+            texc[ti] = None if a is None else (a[:, :, ::-1].astype(np.float32) / 255) ** 2.2
+        return texc[ti]
 
     def walk(i, P):
         nd = J['nodes'][i]; M = P @ mat(nd)
@@ -43,7 +51,14 @@ def load_glb(path):
                 if pr.get('mode', 4) != 4: continue
                 v = acc(pr['attributes']['POSITION']).astype(np.float64); v = (M[:3, :3] @ v.T).T + M[:3, 3]
                 idx = acc(pr['indices']).ravel() if 'indices' in pr else np.arange(len(v))
-                mi = pr.get('material'); out.append(dict(node=nd.get('name', ''), mat=J['materials'][mi].get('name', '') if mi is not None else '', tri=v[idx.reshape(-1, 3)]))
+                mi = pr.get('material'); mt = J['materials'][mi] if mi is not None else {}; pb = mt.get('pbrMetallicRoughness', {})
+                col = np.tile(np.array(pb.get('baseColorFactor', [1, 1, 1, 1])[:3], np.float32), (len(idx) // 3, 1))
+                if 'baseColorTexture' in pb and 'TEXCOORD_0' in pr['attributes']:
+                    im = tex(pb['baseColorTexture']['index'])
+                    if im is not None:
+                        uv = acc(pr['attributes']['TEXCOORD_0']).astype(np.float64)[idx.reshape(-1, 3)].mean(1); h_, w_ = im.shape[:2]
+                        col = col * im[(np.mod(uv[:, 1], 1) * (h_ - 1)).astype(int), (np.mod(uv[:, 0], 1) * (w_ - 1)).astype(int)]
+                out.append(dict(node=nd.get('name', ''), mat=mt.get('name', ''), tri=v[idx.reshape(-1, 3)], col=col))
         for c in nd.get('children', []): walk(c, M)
     for r in J['scenes'][J.get('scene', 0)]['nodes']: walk(r, np.eye(4))
     return out
@@ -73,6 +88,14 @@ def cls_adventra(m, x, front):
     return 'trim'
 
 
+def cls_truck(m, x, front):
+    m = m.lower()
+    if m in ('material.002', 'black_rubbers.000'): return 'paint'
+    if m == 'carbon_fibre': return 'trim'
+    if m == 'netting': return 'glass'   # open cab windows with safety nets: dark panes in the low-poly look
+    return None
+
+
 CARS = {
     'gt3': dict(file='2023_porsche_911_gt3_r_rennsport.glb', up=1, fwd=2, lat=0, wheel=lambda m: 'wheel1a' in m.lower(),
                 cls=cls_porsche, game=dict(xF=1.5224, xR=-0.9376, h=0.44, rt=0.36, track=1.595, tyre_w=0.27),
@@ -80,6 +103,18 @@ CARS = {
                 wingbox=lambda P: (P[:, 1] > 0.0096) & (P[:, 2] < -0.0183), ns=300, nj=73, smooth=2, glass_close=2, lowpoly=True, med=9),
     'vy': dict(file='holden_adventra_lx6_vz_2005.glb', up=2, fwd=1, lat=0, wheel=lambda m: m.lower() == 'tire', cls=cls_adventra,
                game=dict(xF=1.3738, xR=-1.5662, h=0.56, rt=0.33, track=1.575, tyre_w=0.23), wingbox=None, paint_cladding=True, body_dy=-0.05, lowpoly=True, med=7),
+    'tt': dict(file='trophy_truck.glb', up=1, fwd=2, lat=0, fs=1.0, wheel=lambda m: m.lower() == 'tiretexture', cls=cls_truck,
+               game=dict(xF=1.548, xR=-1.522, h=0.85, rt=0.50, track=2.18, tyre_w=0.345), wingbox=None, lowpoly=True, med=7, ns=260, colcls=True, ys='tyre',
+               node_ok=lambda n: n.startswith(('Body_', 'bodypanels_Carbon', 'Door Nets')),
+               # CC-BY-4.0 reference: the low-poly truck is the reference itself, simplified part by part (credited in the README)
+               mode='decimate', parts=[
+                   (lambda n, m: n.startswith('Body_Material'), 'paint', 1 / 6), (lambda n, m: n.startswith('Body_Inner'), 'trim', 1 / 5),
+                   (lambda n, m: m == 'Carbon_Fibre', 'trim', 1 / 2), (lambda n, m: m == 'Rollcage', 'cage', 1 / 3),
+                   (lambda n, m: n.startswith('Door Nets'), 'net', 1.0), (lambda n, m: n.startswith('wheel strap'), 'trim', 1.0),
+                   (lambda n, m: m == 'tiretexture.001', 'tyre', 1 / 4), (lambda n, m: m == 'Black_Rubbers.001', 'trim', 1 / 3),
+                   (lambda n, m: m == 'Details', 'head', 1 / 2), (lambda n, m: n.startswith('RearLight'), 'trim', 1 / 2),
+                   (lambda n, m: m == 'Metalwork', 'metal', 1 / 3), (lambda n, m: m in ('Darkchrome', 'Darkchrome.001', 'Dark_Chrome.001'), 'darkmetal', 1 / 3),
+                   (lambda n, m: m in ('Material.001', 'Steeringwheel', 'black_plastic'), 'trim', 1 / 4)]),
 }
 
 MATS = {   # base colour (linear), metallic, roughness, emissive, alpha
@@ -87,6 +122,9 @@ MATS = {   # base colour (linear), metallic, roughness, emissive, alpha
     'trim': ([0.03, 0.032, 0.035], 0.3, 0.55, None, 1), 'chrome': ([0.75, 0.77, 0.8], 1.0, 0.12, None, 1),
     'head': ([0.85, 0.88, 0.92], 0.2, 0.1, [0.5, 0.52, 0.55], 1), 'tail': ([0.5, 0.01, 0.01], 0.1, 0.2, [0.35, 0.0, 0.0], 1),
     'ind': ([0.9, 0.35, 0.02], 0.1, 0.2, [0.3, 0.1, 0.0], 1),
+    'cage': ([0.62, 0.63, 0.65], 0.6, 0.4, None, 1), 'metal': ([0.3, 0.31, 0.33], 0.7, 0.4, None, 1),
+    'darkmetal': ([0.06, 0.06, 0.07], 0.8, 0.3, None, 1), 'tyre': ([0.025, 0.025, 0.025], 0.0, 0.9, None, 1),
+    'net': ([0.015, 0.015, 0.015], 0.0, 0.8, None, 1),
 }
 
 
@@ -97,6 +135,7 @@ def measure(key, ref_dir):
     # front: the end the red tail-lights are not at
     tails = [p['tri'].reshape(-1, 3) for p in P if 'red' in p['mat'].lower()]
     fs = -np.sign(np.concatenate(tails)[:, fwd].mean() - allv[:, fwd].mean()) if tails else 1.0
+    if 'fs' in C: fs = C['fs']
     canon = lambda v: np.stack([fs * v[..., fwd], v[..., up], v[..., lat]], -1)
     W = np.concatenate([canon(p['tri'].reshape(-1, 3)) for p in P if C['wheel'](p['mat'])])
     mid = (W[:, 0].min() + W[:, 0].max()) / 2
@@ -105,10 +144,11 @@ def measure(key, ref_dir):
     yc = (Fw[:, 1].min() + Fw[:, 1].max()) / 2; rr = (Fw[:, 1].max() - Fw[:, 1].min()) / 2
     zr = Fw[Fw[:, 2] > 0, 2]; track = (zr.min() + zr.max())  # centre-to-centre
     g = C['game']; s = (g['xF'] - g['xR']) / (xf - xr); kz = g['track'] / track
-    to_game = lambda q: np.stack([(q[..., 0] - xf) * s + g['xF'], (q[..., 1] - yc) * s + (g['rt'] - g['h']), q[..., 2] * kz], -1)
+    sy = g['rt'] / rr if C.get('ys') == 'tyre' else s   # vertical scale: by wheelbase, or by tyre size when the reference is stretched
+    to_game = lambda q: np.stack([(q[..., 0] - xf) * s + g['xF'], (q[..., 1] - yc) * sy + (g['rt'] - g['h']), q[..., 2] * kz], -1)
     info = dict(scale=s, kz=kz, wheelbase_ref=float(xf - xr), track_ref=float(track), tyre_r_ref=float(rr))
     # reference → game, as a matrix (for side-by-side checks): x = (fs·r[fwd] − xf)·s + xF, y = (r[up] − yc)·s + (rt − h), z = r[lat]·kz
-    M = np.zeros((4, 4)); M[0, fwd] = fs * s; M[0, 3] = -xf * s + g['xF']; M[1, up] = s; M[1, 3] = -yc * s + (g['rt'] - g['h']); M[2, lat] = kz; M[3, 3] = 1
+    M = np.zeros((4, 4)); M[0, fwd] = fs * s; M[0, 3] = -xf * s + g['xF']; M[1, up] = sy; M[1, 3] = -yc * sy + (g['rt'] - g['h']); M[2, lat] = kz; M[3, 3] = 1
     info['ref_matrix'] = M.tolist()
     tris, cls, wing = [], [], []
     for p in P:
@@ -119,13 +159,18 @@ def measure(key, ref_dir):
             inw |= (np.hypot(cen[:, 0] - xa, cen[:, 1] - yc) < rr * 1.04) & (np.abs(cen[:, 2]) > track / 2 - 0.62 * (track * 0.17))
         T = T[~inw]; cen = cen[~inw]; front = front[~inw]
         if not len(T): continue
+        if 'node_ok' in C and not C['node_ok'](p['node']): continue
         c0 = C['cls'](p['mat'], 0, True)
         if c0 is None and C['cls'](p['mat'], 0, False) is None: continue
         G = to_game(T); G[..., 1] += C.get('body_dy', 0.0)
         if C['wingbox'] is not None:
             raw = p['tri'][~inw].reshape(-1, 3); wb = C['wingbox'](raw).reshape(-1, 3).any(1)
             if wb.any(): wing.append(G[wb]); G = G[~wb]; front = front[~wb]
-        lab = np.where(front, C['cls'](p['mat'], 0, True), C['cls'](p['mat'], 0, False))
+        lab = np.where(front, C['cls'](p['mat'], 0, True), C['cls'](p['mat'], 0, False)).astype(object)
+        if C.get('colcls') and 'col' in p:   # textured shells: dark texels are trim, the rest paint
+            cl = p['col'][~inw]
+            if C['wingbox'] is not None and wing and len(cl) != len(lab): cl = cl[:len(lab)]
+            luma = cl @ np.array([0.2126, 0.7152, 0.0722]); pm = lab == 'paint'; lab[pm & (luma < 0.06)] = 'trim'
         tris.append(G); cls.append(lab)
     info['game'] = g; info['opts'] = {k: C.get(k) for k in ('paint_cladding', 'glass_close', 'lowpoly')}
     return np.concatenate(tris), np.concatenate(cls), (np.concatenate(wing) if wing else None), info
@@ -682,6 +727,24 @@ def lowpoly(P, S, classes, best, Tp, game=None):
             dx_ = np.maximum(0, np.maximum(A['x1'] - X, X - A['x0'])); w_ = np.clip(1 - dx_ / 0.35, 0, 1); w_ = w_ * w_ * (3 - 2 * w_)
             ysh = np.where(w_ > 0, np.maximum(ysh, ysh + w_ * (ya - ysh)), ysh)
     yarc = lambda A, x: float(np.interp(x, A['ax'][::-1], A['ay'][::-1]))
+    dark = [ci[c] for c in ('trim', 'carbon') if c in ci]
+    skirt_on = False
+    if game and dark and 'paint' in ci and len(arches) == 2:   # side skirt: the rocker line sits on the top of the dark sill trim
+        xa0, xa1 = min(A_['x1'] for A_ in arches[:1]), max(A_['x0'] for A_ in arches[1:])   # rear edge of the front arch, front edge of the rear arch
+        ysk = np.full(ns, np.nan)
+        for i in range(ns):
+            if not (xa1 + 0.05 < X[i] < xa0 - 0.05): continue
+            for j in range(0, nj - 4):
+                if Bc[i, j] == ci['paint']:
+                    if j > 0 and Bc[i, j - 1] in dark: ysk[i] = 0.5 * (Yr[i, j] + Yr[i, j - 1])
+                    break
+        ok = ~np.isnan(ysk)
+        if os.environ.get('DBG'): print('SKIRTDBG', classes, int(ok.sum()), [ (round(float(X[i]),2), [classes[c] for c in Bc[i, :jm[i]+1:3]]) for i in range(0, ns, 40) if xa1 < X[i] < xa0], file=sys.stderr)
+        if ok.sum() > 10 and np.mean(ok[(X > xa1 + 0.05) & (X < xa0 - 0.05)]) > 0.5:
+            fs_ = fit(X[ok], ysk[ok], 1); mid_ = (X > xa1) & (X < xa0)   # skirt top: a straight line
+            yrk = np.where(mid_, np.clip(fs_(X), bot + 0.03, ysh - 0.06), yrk)
+            skirt_on = True
+            if os.environ.get('DBG'): print('SKIRT', np.round(fs_(np.array([xa1, (xa0 + xa1) / 2, xa0])), 3).tolist(), file=sys.stderr)
     ysh = np.clip(ysh, yrk + 0.05, top - 0.04)
     # ---- stations ----
     y_arch = (game['rt'] - game['h'] + game['rt'] + 0.05) if game else None
@@ -778,13 +841,14 @@ def lowpoly(P, S, classes, best, Tp, game=None):
             a_, b_ = sorted((jk[i, k], jk[i, k1])); sc += S[:, i, a_:b_ + 1].sum(1)
         return sc
     F, FL = [], []
-    pairs_all = [(a, a + 1) for a in range(ni - 1)]; pairs_major = list(zip(major[:-1], major[1:]))
+    pairs_all = [(a, a + 1) for a in range(ni - 1)]; pairs_major = list(zip(major[:-1], major[1:])); rowseq = {}
     for b in range(nr):
         k = b if b < ks - 1 else nr - 1 - b
         for a, a1 in (pairs_major if k >= 4 else pairs_all):
             i0, i1 = Ic[a], Ic[a1]; xm = (X[i0] + X[i1]) / 2
             ya = (right[a, k, 1] + right[a1, k, 1]) / 2; yb_ = (right[a, min(k + 1, ks - 1), 1] + right[a1, min(k + 1, ks - 1), 1]) / 2
             if k <= 1: l = 'trim'
+            elif k in (2, 3) and skirt_on and 'paint' in ci: l = 'paint'   # above the measured skirt line: body colour, a clean edge
             elif k >= 5 and (FEAT and ((x_r < xm < x_f) or (ws and x_A <= xm <= x_f) or (rw and x_r <= xm <= x_C))):
                 sc = under_face(i0, i1, k); l = classes[body[int(np.argmax(sc[body]))]] if body and sc[body].sum() > 0 else 'trim'   # under the glass panes
             elif k in (5, 6) and x_r < xm < x_f:      # side window band
@@ -800,7 +864,18 @@ def lowpoly(P, S, classes, best, Tp, game=None):
                 else: l = classes[body[int(np.argmax(sc[body]))]] if body else 'paint'
             if k <= 1 and any(lo <= a and a1 <= hi for lo, hi in arch_cols): continue   # arch opening
             v0, v1, v2, v3 = a * nr + b, a * nr + (b + 1) % nr, a1 * nr + (b + 1) % nr, a1 * nr + b
-            F += [(v0, v1, v2), (v0, v2, v3)]; FL += [l, l]
+            rowseq.setdefault(b, []).append(len(FL)); F += [(v0, v1, v2), (v0, v2, v3)]; FL += [l, l]
+    bodyc = set(classes[c] for c in body) if body else {'paint'}
+    for b, seq in rowseq.items():   # along each row: a lone colour change (one or two panels) follows its neighbours (clean trim lines)
+        labs = [FL[q] for q in seq]
+        for _ in range(2):
+            new = list(labs)
+            for j in range(len(labs)):
+                if labs[j] not in bodyc: continue
+                win = [labs[q] for q in range(max(0, j - 2), min(len(labs), j + 3)) if labs[q] in bodyc]
+                if win: new[j] = max(set(win), key=win.count)
+            labs = new
+        for q, l in zip(seq, labs): FL[q] = FL[q + 1] = l
     if game and arch_cols:   # wheel wells: a return round the opening, an inner wall behind the tyre and a floor strip
         zin = game['track'] / 2 - game['tyre_w'] / 2 - 0.03; Vl = [V]; nV = len(V)
 
@@ -855,7 +930,27 @@ def smooth_normals_split(V, F, FL):
     return parts
 
 
+def build_decimated(key, ref_dir, out_dir):
+    """Low-poly model straight from the reference (only for references whose licence allows derived models)."""
+    import decimate as dm
+    C = CARS[key]; T, L, Wg, info = measure(key, ref_dir); M = np.array(info['ref_matrix']); P = load_glb(os.path.join(ref_dir, C['file']))
+    parts = []; nt = 0
+    for p in P:
+        for flt, cls, ratio in C['parts']:
+            if not flt(p['node'], p['mat']): continue
+            G = (p['tri'] @ M[:3, :3].T) + M[:3, 3]
+            if np.linalg.det(M[:3, :3]) < 0: G = G[:, ::-1]
+            V, F = dm.weld(G, 2e-4)
+            if ratio < 1 and len(F) > 60: V, F = dm.simplify(V, F, max(12, int(len(F) * ratio)))
+            parts.append(('skin_%s_%d' % (cls, len(parts)), cls, V, F)); nt += len(F); break
+    os.makedirs(out_dir, exist_ok=True); write_glb(os.path.join(out_dir, key + '.glb'), parts, flat='crease')
+    allV = np.concatenate([q[2] for q in parts])
+    info.update(tris=int(nt), parts=len(parts), length=float(np.ptp(allV[:, 0])), height=float(np.ptp(allV[:, 1])), width=float(np.ptp(allV[:, 2])))
+    return info
+
+
 def build(key, ref_dir, out_dir):
+    if CARS[key].get('mode') == 'decimate': return build_decimated(key, ref_dir, out_dir)
     T, L, Wg, info = measure(key, ref_dir)
     C = CARS[key]; secs = sections(T, L, ns=C.get('ns', 220), nk=C.get('nk', 72))
     P0, Tp = rings_polar(secs, nj=C.get('nj', 49), med=C.get('med', 13), smooth=C.get('smooth', 1), game=info['game'])

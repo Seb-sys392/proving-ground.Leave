@@ -38,6 +38,11 @@ profiles. No reference mesh is shipped. Thanks to the authors (Sketchfab):
 - F-104 Starfighter by Mikhail_Zelenov, CC BY 4.0 — F-104 fuselage profile
 - F/A-18E with AGM-84D Harpoon by Jeyhun1985, CC BY 4.0 — F/A-18 fuselage profile
 
+The Trophy Truck skin is different: it is a simplified copy of the reference (quadric edge collapse in `tools/decimate.py`,
+part by part, about 1/3 to 1/6 of the triangles), which its CC BY 4.0 licence allows with credit. Changes: simplified,
+re-scaled to the game's wheelbase and tyres, interior and running gear removed, recoloured.
+- [Trophy Truck](https://sketchfab.com/3d-models/trophy-truck-f7330976b5684a66b08bb1298b0b83b0) by DR1KING100K, CC BY 4.0
+
 `tools/aircraft_skin.py` runs the aircraft skin generator without Blender (same output as `tools/blender_aircraft.py`).
 
 ### 3D models made in Blender
