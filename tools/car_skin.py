@@ -290,6 +290,116 @@ def light_bar(T, L, P0):
     return np.array(V), np.array(F)
 
 
+FEAT = True   # windows, lamps and fascia openings come from the reference outlines (decals on the body)
+
+
+def _earclip(P):
+    """Triangles of a simple polygon P (n x 2, any winding)."""
+    n = len(P); idx = list(range(n)); A2 = 0.5 * np.sum(P[:, 0] * np.roll(P[:, 1], -1) - np.roll(P[:, 0], -1) * P[:, 1])
+    if A2 < 0: idx = idx[::-1]
+    cr = lambda a, b, c: (P[b, 0] - P[a, 0]) * (P[c, 1] - P[a, 1]) - (P[b, 1] - P[a, 1]) * (P[c, 0] - P[a, 0])
+    out = []; guard = 0
+    while len(idx) > 3 and guard < 10 * n:
+        guard += 1; m = len(idx); done = False
+        for k in range(m):
+            a, b, c = idx[k - 1], idx[k], idx[(k + 1) % m]
+            if cr(a, b, c) <= 1e-12: continue
+            ok = True
+            for q in idx:
+                if q in (a, b, c): continue
+                if cr(a, b, q) >= 0 and cr(b, c, q) >= 0 and cr(c, a, q) >= 0: ok = False; break
+            if ok: out.append((a, b, c)); idx.pop(k); done = True; break
+        if not done: break
+    if len(idx) == 3: out.append(tuple(idx))
+    return out
+
+
+def feature_decals(T, L, V, F, key):
+    """Windows, lamps and the dark openings of the front and rear fascias, cut from the reference outlines.
+    Each part of the reference (a connected piece of one class) is drawn flat in its own plane, outlined, simplified
+    to a low-poly polygon and laid a few millimetres outside our body."""
+    import cv2
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    A, B, Cc = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; E1, E2 = B - A, Cc - A; ctr = V.mean(0); out = []; panes = []
+    xmax, xmin = V[:, 0].max(), V[:, 0].min()
+
+    def hit(p, n, lim=0.3):
+        h = np.cross(n, E2); a = (E1 * h).sum(1); ok = np.abs(a) > 1e-12; f = np.where(ok, 1 / np.where(ok, a, 1), 0)
+        sv = p - A; u = f * (sv * h).sum(1); q = np.cross(sv, E1); v = f * (q @ n); t = f * (E2 * q).sum(1)
+        m = ok & (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6) & (np.abs(t) < lim)
+        return t[m][np.argmin(np.abs(t[m]))] if m.any() else None
+    Nt = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); At = 0.5 * np.linalg.norm(Nt, axis=1); Nu = Nt / (2 * At[:, None] + 1e-12)
+    Ct = T.mean(1); Nu = np.where(((Nu * (Ct - ctr)).sum(1) < 0)[:, None], -Nu, Nu)
+    endz = (Ct[:, 0] > xmax - 0.6) | (Ct[:, 0] < xmin + 0.6)
+    jobs = [('glass', (L == 'glass') & (At > 0), 0.02, 0.014, 0), ('head', L == 'head', 0.003, 0.008, 0.05), ('tail', L == 'tail', 0.003, 0.008, 0.05),
+            ('ind', L == 'ind', 0.001, 0.006, 0.04),
+            ('trim', np.isin(L, ['trim', 'carbon']) & endz & (np.abs(Nu[:, 0]) > 0.6), 0.005, 0.012, 0.03),
+            ('chrome', (L == 'chrome') & endz & (np.abs(Nu[:, 0]) > 0.6), 0.002, 0.008, 0.03)]
+    if key == 'gt3': jobs = [j for j in jobs if j[0] != 'tail']   # the light bar is built on its own
+    done = []
+    for cls, sel, amin, eps, link in jobs:
+        ids = np.where(sel)[0]
+        if len(ids) < 2: continue
+        Tk = T[ids]
+        if link == 0:   # glass: one part per pane (mesh connectivity)
+            Vq = np.round(Tk.reshape(-1, 3) / 0.003).astype(np.int64)
+        else:           # lamps and openings: pieces closer than `link` join into one part
+            Vq = np.floor(Tk.reshape(-1, 3) / link).astype(np.int64)
+        _, inv = np.unique(Vq, axis=0, return_inverse=True); inv = inv.reshape(-1, 3); nv = inv.max() + 1
+        r = np.concatenate([inv[:, 0], inv[:, 1]]); c = np.concatenate([inv[:, 1], inv[:, 2]])
+        if link:   # neighbouring cells also join
+            cells, inv1 = np.unique(Vq, axis=0, return_inverse=True); key_ = {tuple(v): k for k, v in enumerate(cells)}; rr, cc = [], []
+            for k, v in enumerate(cells):
+                for d in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, -1, 0), (1, 0, -1), (0, 1, -1)):
+                    q = key_.get((v[0] + d[0], v[1] + d[1], v[2] + d[2]))
+                    if q is not None: rr.append(k); cc.append(q)
+            r = np.concatenate([r, rr]).astype(int); c = np.concatenate([c, cc]).astype(int)
+        ncomp, lab = connected_components(coo_matrix((np.ones(len(r)), (r, c)), shape=(nv, nv)), directed=False); tl = lab[inv[:, 0]]
+        for comp in range(ncomp):
+            m = tl == comp; a = At[ids][m]
+            if a.sum() < amin: continue
+            Tc = Tk[m]; nn = (Nu[ids][m] * a[:, None]).sum(0); nl = np.linalg.norm(nn)
+            if nl < 0.3 * a.sum(): continue   # strongly curled pieces (wrap-round trims) are skipped
+            n = nn / nl; o = (Tc.mean(1) * a[:, None]).sum(0) / a.sum()
+            if (o - ctr) @ n < 0: continue   # inner surfaces
+            if cls == 'tail' and abs(o[2]) < 0.3: continue   # reflectors behind the number plate
+            if any(cl == cls and np.linalg.norm(o - o2) < 0.06 and n @ n2 > 0.8 for cl, o2, n2 in done): continue   # double-skinned glass
+            done.append((cls, o, n))
+            u = np.cross(n, [0, 1, 0]); u = u / np.linalg.norm(u) if np.linalg.norm(u) > 0.2 else np.cross(n, [1.0, 0, 0]) / np.linalg.norm(np.cross(n, [1.0, 0, 0])); w = np.cross(n, u)
+            Q = np.stack([(Tc - o) @ u, (Tc - o) @ w], -1)              # m x 3 x 2
+            lo2 = Q.reshape(-1, 2).min(0) - 0.02; ext = Q.reshape(-1, 2).max(0) + 0.02 - lo2; cell = max(0.003, ext.max() / 300)
+            sz = np.ceil(ext / cell).astype(int) + 1; M = np.zeros((sz[1], sz[0]), np.uint8)
+            cv2.fillPoly(M, [np.round((q - lo2) / cell).astype(np.int32) for q in Q], 1)
+            M = cv2.morphologyEx(M, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+            cnts, _ = cv2.findContours(M, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            for cn in cnts:
+                if cv2.contourArea(cn) * cell * cell < amin * 0.5: continue
+                ap = cv2.approxPolyDP(cn, eps / cell, True).reshape(-1, 2).astype(float)
+                if len(ap) < 3: continue
+                P2 = ap * cell + lo2; tri = _earclip(P2)
+                if not tri: continue
+                Pq = [tuple(p_) for p_ in P2]; Fd = [tuple(t_) for t_ in tri]
+                for _ in range(3 if (ext.max() > 0.6 or (cls in ('head', 'tail') and ext.max() > 0.2)) else (2 if ext.max() > 0.08 else 1)):   # split so the part can bend over our facets
+                    mid = {}; NF = []
+                    def mp(a_, b_):
+                        k_ = (min(a_, b_), max(a_, b_))
+                        if k_ not in mid: Pq.append(((Pq[a_][0] + Pq[b_][0]) / 2, (Pq[a_][1] + Pq[b_][1]) / 2)); mid[k_] = len(Pq) - 1
+                        return mid[k_]
+                    for a_, b_, c_ in Fd:
+                        ab, bc, ca = mp(a_, b_), mp(b_, c_), mp(c_, a_); NF += [(a_, ab, ca), (ab, b_, bc), (ca, bc, c_), (ab, bc, ca)]
+                    Fd = NF
+                pts = []; nh = 0
+                for qa, qb in Pq:
+                    p = o + qa * u + qb * w; t = hit(p, n, 0.25 if cls == 'glass' else 0.12); nh += t is not None; pts.append(p + n * ((t if t is not None else 0) + (0.008 if cls in ('glass', 'trim', 'chrome') else 0.012)))
+                if nh < (0.85 if cls == 'glass' else 0.95) * len(Pq): continue   # off our body (mirrors, splitter blades): leave out
+                if cls in ('glass', 'head', 'tail', 'ind'): panes.append((cls, o, u, w, n, P2.astype(np.float32)))
+                pts = np.array(pts)
+                Fd = [f if (np.cross(pts[f[1]] - pts[f[0]], pts[f[2]] - pts[f[0]]) @ n) > 0 else (f[0], f[2], f[1]) for f in Fd]
+                out.append(('skin_%s_%d' % (cls, len(out)), cls, pts, np.array(Fd)))
+    return out, panes
+
+
 def lamp_decals(T, L, V, F, kinds=('head', 'tail', 'ind')):
     """Lamps for the low-poly body: one flat polygon per lamp and side, cut from the outline of the reference lamp and laid
     a few millimetres outside our facets (each corner is moved along the lamp normal onto our surface)."""
@@ -581,7 +691,7 @@ def lowpoly(P, S, classes, best, Tp, game=None):
     for k in range(1, ns):
         if sg[k] != sg[k - 1]: Ic.add(k)
     for i in range(ns):
-        if (X[i] > X.max() - 0.4 or X[i] < X.min() + 0.4) and i % 7 == 0: Ic.add(i)
+        if (X[i] > X[i_hi if X[i_hi] > X[i_lo] else i_lo] - 0.45 or X[i] < X[i_lo if X[i_hi] > X[i_lo] else i_hi] + 0.45) and i % 5 == 0: Ic.add(i)
     arch_set = set()
     for A in arches:   # arch outline columns: only the low part of the body uses them (upper panels stay large)
         for xv in A['ax']: arch_set.add(int(np.argmin(np.abs(X - xv))))
@@ -619,7 +729,9 @@ def lowpoly(P, S, classes, best, Tp, game=None):
                 for c in (0, 1): K[zone, k, c] = np.interp(np.where(zone)[0], idx, K[idx, k, c])
     for c in (0, 1):
         K[:, :, c] = ndimage.median_filter(K[:, :, c], size=(9, 1), mode='nearest')
-        K[:, :, c] = savgol_filter(K[:, :, c], 31, 3, axis=0, mode='interp')   # long smooth lines, ends keep their shape
+        Ks = savgol_filter(K[:, :, c], 31, 3, axis=0, mode='interp'); Ke = savgol_filter(K[:, :, c], 7, 2, axis=0, mode='interp')
+        de = np.minimum(X - X[i_hi] if X[i_hi] < X[i_lo] else X[i_hi] - X, X[i_lo] - X if X[i_hi] < X[i_lo] else X - X[i_lo])
+        wb = np.clip(de / 0.45, 0, 1)[:, None]; K[:, :, c] = wb * Ks + (1 - wb) * Ke   # long smooth lines mid-car, crisp ends
     K = np.array([convex(K[i]) for i in range(ns)])
     jk = np.zeros((ns, K.shape[1]), int)                 # nearest dense ring point to each key point (for face classes)
     for i in range(ns):
@@ -673,6 +785,8 @@ def lowpoly(P, S, classes, best, Tp, game=None):
             i0, i1 = Ic[a], Ic[a1]; xm = (X[i0] + X[i1]) / 2
             ya = (right[a, k, 1] + right[a1, k, 1]) / 2; yb_ = (right[a, min(k + 1, ks - 1), 1] + right[a1, min(k + 1, ks - 1), 1]) / 2
             if k <= 1: l = 'trim'
+            elif k >= 5 and (FEAT and ((x_r < xm < x_f) or (ws and x_A <= xm <= x_f) or (rw and x_r <= xm <= x_C))):
+                sc = under_face(i0, i1, k); l = classes[body[int(np.argmax(sc[body]))]] if body and sc[body].sum() > 0 else 'trim'   # under the glass panes
             elif k in (5, 6) and x_r < xm < x_f:      # side window band
                 l = 'glass' if sg[min(i0, i1):max(i0, i1)].mean() >= 0.5 else None
             elif k >= 7 and ((ws and x_A <= xm <= x_f) or (rw and x_r <= xm <= x_C)):
@@ -747,8 +861,18 @@ def build(key, ref_dir, out_dir):
     P0, Tp = rings_polar(secs, nj=C.get('nj', 49), med=C.get('med', 13), smooth=C.get('smooth', 1), game=info['game'])
     globals()['_TL'] = (T, L)
     V, F, FL = build_mesh(secs, P0, Tp, {**info['opts'], 'game': info['game']})
+    dec, panes = feature_decals(T, L, V, F, key) if C.get('lowpoly') else ([], [])
+    if panes:   # body faces fully under a pane or lamp take its class (nothing else shows through it)
+        import cv2
+        for pc, o, u, w, n, P2 in panes:
+            inside = np.ones(len(F), bool)
+            for c_ in range(3):   # whole face inside the outline
+                q = (V[F[:, c_]] if c_ != 'c' else V[F].mean(1)) - o; d2 = np.stack([q @ u, q @ w], 1).astype(np.float32); near = np.abs(q @ n) < 0.15
+                ins = np.array([cv2.pointPolygonTest(P2, (float(a_), float(b_)), False) >= 0 for a_, b_ in d2])
+                inside &= ins & near
+            FL = np.where(inside, pc, FL).astype(object)
     parts = smooth_normals_split(V, F, FL)
-    if C.get('lowpoly'): parts += lamp_decals(T, L, V, F, ('head', 'ind') if key == 'gt3' else ('head', 'tail', 'ind'))
+    parts += dec
     bar = light_bar(T, L, V) if key == 'gt3' else None
     if bar is not None: parts.append(('skin_lightbar', 'tail', bar[0], bar[1]))
     if Wg is not None and len(Wg):
