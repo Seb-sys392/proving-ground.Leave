@@ -10,7 +10,7 @@ export const metadata = { title: 'Account' };
 
 export default async function Account() {
   const sb = await supabaseServer(); if (!sb) redirect('/login');
-  const { data: { user } } = await sb.auth.getUser(); if (!user) redirect('/login');
+  const { data: { user } } = await Promise.race([sb.auth.getUser(), new Promise((ok) => setTimeout(() => ok({ data: { user: null } }), 6000))]); if (!user) redirect('/login');
   const [{ data: profile }, { data: best }, { data: prog }, { data: quiz }, { data: races }, { data: chal }] = await Promise.all([
     sb.from('profiles').select('*').eq('id', user.id).maybeSingle(),
     sb.from('leaderboard').select('car,time_ms,created_at').eq('user_id', user.id),
