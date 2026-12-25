@@ -86,6 +86,7 @@ def build(ref_dir, md):
     for (part, mat), L in by.items():
         for o, k in L:
             V, F = o['V'], o['F']
+            if part == 'wheel' and mat == 'alloy': k = .35
             if part == 'under': F = F[V[F].mean(1)[:, 0] < .95]          # the engine compartment is ours
             t = max(8, int(len(F) * k))
             fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
