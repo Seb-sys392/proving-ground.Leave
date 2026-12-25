@@ -156,6 +156,14 @@ def at(m, x=0, y=0, z=0, rx=0, ry=0, rz=0, s=None):
     return V + [x, y, z], F
 
 
+def true_wheel(V, F, c):
+    """Take out camber, toe and offset: turn the wheel so that its axle is exactly z, and put the axle through (c.x, c.y)."""
+    a, b, d = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; w = np.linalg.norm(np.cross(b - a, d - a), axis=1); P = (a + b + d) / 3; m = (P * w[:, None]).sum(0) / w.sum(); Q = P - m
+    ev, E = np.linalg.eigh((Q * w[:, None]).T @ Q); z = max(E.T, key=lambda e: abs(e[2])); z = z * np.sign(z[2]); x = norm(np.array([1., 0, 0]) - z * z[0]); y = np.cross(z, x); W = (V - m) @ np.array([x, y, z]).T
+    r = np.hypot(W[:, 0], W[:, 1]); O = W[r > r.max() * .97]; k = np.linalg.lstsq(np.c_[2 * O[:, :2], np.ones(len(O))], (O[:, :2] ** 2).sum(1), rcond=None)[0]; W[:, :2] -= k[:2]
+    return W + [c[0], c[1], m[2]], np.degrees(np.arccos(z[2]))
+
+
 class Model:
     def __init__(self): self.parts = {}; self.meta = {}
 

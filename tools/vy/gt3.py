@@ -28,7 +28,8 @@ def reference(m, ref_dir):
         F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
         _, l = cg.connected_components(sp.coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(V),) * 2), directed=False); lf = l[F[:, 0]]
         if i == 13:                                              # right front wheel: rim inside, tyre outside, scaled to the game's 0.72 m tyre
-            W = WC + (V - WC) * [.36 / .3478, .36 / .3478, 1]; r = np.hypot(W[F][..., 0].mean(1) - WC[0], W[F][..., 1].mean(1) - WC[1]); put('wheel', 'tyre', W, F[r > .252], .7); put('wheel', 'alloy', W, F[r <= .252], .55); continue
+            V, lean = true_wheel(V, F, WC); print('wheel lean taken out: %.2f deg' % lean)          # the reference stands on cambered wheels
+            k = .36 / np.hypot(*(V - WC)[:, :2].T).max(); W = WC + (V - WC) * [k, k, 1]; r = np.hypot(W[F][..., 0].mean(1) - WC[0], W[F][..., 1].mean(1) - WC[1]); put('wheel', 'tyre', W, F[r > .252]); put('wheel', 'alloy', W, F[r <= .252], .55); continue
         if i in (4, 5): put('caliper', 'red', V, F, .5); continue
         if i < 16 or n.startswith(('Badge', 'emiss')): continue
         for j in np.unique(lf):
