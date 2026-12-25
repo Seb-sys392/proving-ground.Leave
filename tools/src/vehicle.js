@@ -37,7 +37,7 @@ function createVehicle(key,terrain,pos,yaw,opts){
  return veh;
 }
 // body collision points (body frame, from the vehicle's real length, height, ground clearance and width)
-function hullPoints(car,xs){const wb=xs[0]-xs[2], L=car.len||wb+1.5, ohf=(L-wb)*({sedan:0.55,wagon:0.5,coupe:0.52,'911':0.4,tt:0.48,ute:0.42}[car.style]||0.5);
+function hullPoints(car,xs){const wb=xs[0]-xs[2], L=car.len||wb+1.5, ohf=(L-wb)*({sedan:0.55,wagon:0.5,coupe:0.52,'911':0.4,tt:0.43,ute:0.42}[car.style]||0.5);
  const xF=xs[0]+ohf, xR=xF-L, w=(Math.max(car.tf,car.tr)+0.2)/2, sill=(car.gc||0.14)-car.h, belt=sill+0.55*((car.ht||1.4)-(car.gc||0.14)), roof=(car.ht||1.4)-car.h, rf=xF-0.42*L, rr=xF-0.66*L, P=[];
  for(const z of [-w,w]){P.push([xF,sill+0.12,z*0.8],[xF-0.05,belt,z*0.9],[xR,sill+0.15,z*0.85],[xR+0.05,belt,z*0.9],[rf,roof,z*0.75],[rr,roof,z*0.75],[(xF+xR)/2,sill,z],[(xF+xR)/2,belt,z]);}
  P.push([xs[0],sill,0],[(xs[0]+xs[2])/2,sill,0],[xs[2],sill,0],[xF,sill+0.12,0],[xR,sill+0.15,0]); return P;}

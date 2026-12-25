@@ -147,5 +147,38 @@ def works(m):
     for s in (-1, 1): A('body_cab', 'label', at(box(.34, .30, .004, .02), -.52, .12, s * 1.178, rx=0))
 
 
+
+# ---- real proportions: 125 in wheelbase and 77 in overall height (builders' published figures) ----
+KX, KY, Y0, EX, EY = 1.0343, .892, -.42, .034, -.052     # length and height of body and chassis; shift of the engine, which keeps its shape
+
+
+def proportion(m):
+    warp = lambda V: np.stack([V[:, 0] * KX, Y0 + (V[:, 1] - Y0) * KY, V[:, 2]], 1)
+    ctr = lambda n: (lambda A: (A.min(0) + A.max(0)) / 2)(np.concatenate([q[1] for q in m.parts[n]]))
+    move = lambda c, up=0: warp(c[None])[0] - c + [0, up, 0]
+    rad = move(ctr('radiator'), .025); eng = np.array([EX, EY, 0]); hub = np.array([1.548 * KX - 1.548, 0, 0]); sp = move(ctr('spare'))
+    own = {**{k: rad for k in ('radiator', 'radiator_cap', 'shroud', 'fan_L', 'fan_R')}, **{k: hub for k in ('wheel', 'caliper', 'upright')}, 'spare': sp, 'spare_strap': sp}
+    for n in ('cooler_oil', 'cooler_atf', 'oil_tank', 'battery', 'battery2', 'fusebox', 'pcm', 'fuel_pump_1', 'fuel_pump_2', 'fuel_filter', 'master_1', 'master_2', 'ps_res', 'steer_wheel', 'swirl', 'steer_rack', 'propshaft'): own[n] = move(ctr(n))
+    for n, L in m.parts.items():
+        g = m.meta.get(n, {}); off = eng if g.get('g') == 'engine' else own.get(n); lines = getattr(m, 'lines', {}).get(n)
+        if off is not None and not lines:
+            m.parts[n] = [(a, V + off, F, N) for a, V, F, N in L]
+            if 'spin' in g: g['spin'][:3] = [float(x) for x in np.array(g['spin'][:3]) + off]
+            continue
+        if lines and off is None:      # hoses: each end stays on its part, the middle follows the chassis
+            hs = g['hose']; E = [eng if h == 'engine' else own.get(h) for h in hs]
+
+            def bend(V, t):
+                w = warp(V); a = ((1 - t) ** 4)[:, None] if E[0] is not None else 0; b = (t ** 4)[:, None] if E[1] is not None else 0
+                return w * (1 - a - b) + (V + (E[0] if E[0] is not None else 0)) * a + (V + (E[1] if E[1] is not None else 0)) * b
+            q = []
+            for a, V, F, N in L:
+                D = np.full(len(V), 1e9); T = np.zeros(len(V))
+                for C in lines: d = np.linalg.norm(V[:, None] - C[None], axis=2); k = d.argmin(1); d = d.min(1); c = d < D; D[c] = d[c]; T[c] = (k / (len(C) - 1))[c]
+                q.append((a, bend(V, T), F, N))
+            m.parts[n] = q; m.lines[n] = [bend(C, np.linspace(0, 1, len(C))) for C in lines]; continue
+        m.parts[n] = [(a, warp(V), F, norm(N / [KX, KY, 1])) for a, V, F, N in L]
+
+
 if __name__ == '__main__':
-    md = Model(); reference(md, sys.argv[1]); a = md.tris(); works(md); print('reference', a, 'own', md.tris() - a, 'parts', len(md.parts)); md.save(sys.argv[2], extras=dict(credit='Body, chassis, cockpit, suspension arms and wheels: "Trophy Truck" by DR1KING100K (Sketchfab), CC BY 4.0, simplified and changed. Engine and systems: original work.'))
+    md = Model(); reference(md, sys.argv[1]); a = md.tris(); works(md); proportion(md); print('reference', a, 'own', md.tris() - a, 'parts', len(md.parts)); md.save(sys.argv[2], extras=dict(credit='Body, chassis, cockpit, suspension arms and wheels: "Trophy Truck" by DR1KING100K (Sketchfab), CC BY 4.0, simplified and changed. Engine and systems: original work.'))
