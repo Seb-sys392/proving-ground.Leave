@@ -37,9 +37,10 @@ profiles. No reference mesh is shipped. Thanks to the authors (Sketchfab):
 - F-104 Starfighter by Mikhail_Zelenov, CC BY 4.0 — F-104 fuselage profile
 - F/A-18E with AGM-84D Harpoon by Jeyhun1985, CC BY 4.0 — F/A-18 fuselage profile
 
-The Trophy Truck skin is different: it is a simplified copy of the reference (quadric edge collapse in `tools/decimate.py`,
-part by part, about 1/3 to 1/6 of the triangles), which its CC BY 4.0 licence allows with credit. Changes: simplified,
-re-scaled to the game's wheelbase and tyres, interior and running gear removed, recoloured.
+The Trophy Truck uses simplified reference parts, as its CC BY 4.0 licence allows with credit: body, tube chassis, cockpit, suspension
+arms and wheels. Changes: re-scaled, un-mirrored, recoloured, text and logos removed, split into parts. Its V8, dry sump, coolers,
+fuel pumps, electrics, hoses and gearbox are original work. Build it with
+`python3 tools/vy/truck.py <reference folder> public/models/cars/tt.glb`.
 - [Trophy Truck](https://sketchfab.com/3d-models/trophy-truck-f7330976b5684a66b08bb1298b0b83b0) by DR1KING100K, CC BY 4.0
 
 The Holden wagon also uses simplified reference panels, as its CC BY 4.0 licence allows with credit. Changes: simplified, re-scaled,
@@ -48,15 +49,15 @@ underbody are original work (`tools/vy/bay.py`).
 - Holden Adventra LX6 (VZ, 2005) by [Nieve5677](https://sketchfab.com/iori308408), CC BY 4.0
 
 Build it with `python3 tools/vy/build.py <reference folder> public/models/cars/vy.glb` (needs g++, numpy, scipy). Do not run
-`car_skin.py` for `vy`: it would write the old lofted skin over this model.
+`car_skin.py` for `vy` or `tt`: it would write the old skins over these models.
 
-### Vehicle systems (Holden)
+### Vehicle systems (Holden and Trophy Truck)
 
 `tools/src/systems.js` simulates the engine bay part by part at 100 Hz: cooling, oil, air, fuel, ignition, electrics, ECU with OBD-II
-codes, gearbox fluid, brakes and steering assist. `tools/src/detail3d.js` moves, bends, tears off and breaks the 140 modelled parts with
+codes, gearbox fluid, brakes and steering assist. `tools/src/detail3d.js` moves, bends, tears off and breaks the modelled parts with
 the soft body, and `tools/src/sysui.js` draws the engine bay panel, camera, steam and fire. Damage comes from the deformed structure:
 strain across a part, gaps that close, hoses that stretch. A healthy car drives exactly as its engine map says. Rates and limits are
-engineering estimates, not manufacturer data. To add a car, give it an entry in `SYSDEF` and a GLB with matching part names.
+engineering estimates, not manufacturer data. To add a car, give it an entry in `SYSDEF` (parts and constants) and `DETAILS`, and a GLB with matching part names.
 
 The GT3 body also gets a Blender pass (`tools/blender_carbody.py`): our lofted body is subdivided, laid on the
 reference's outer surface, smoothed and decimated to about 6,000 triangles; each face takes the colour of the reference

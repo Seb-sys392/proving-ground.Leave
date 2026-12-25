@@ -247,7 +247,7 @@ function makeCar3D(car,veh,opts){
     k.links.forEach((l,j)=>{const a=P(l[0]),b=P(l[2]); if(a&&b)orient(k.lm[j],lw(k,a,l[1]),lw(k,b,l[3]));});
     if(k.arm)orient(k.arm,H,lw(k,P2(Math.max(0.15,g.t2-0.4),car.rt-0.02),c.a===1?0.55:-0.55));
     if(k.pushR){const PL=P('PL'),A=P('A'),B=P('B'),RP=P('RP'); if(PL&&A&&B&&RP){orient(k.pushR[0],lw(k,PL),lw(k,A)); orient(k.pushR[1],lw(k,RP),lw(k,A)); orient(k.pushR[2],lw(k,RP),lw(k,B)); orient(k.pushR[3],lw(k,A),lw(k,B));}}}
-   k.wheel.position.copy(H); k.spinA-=dt*c.w; k.spin.rotation.z=k.spinA;
+   if(k.mounts){const m=k.mounts(H); SU=m[0]; SL=m[1];} k.wheel.position.copy(H); k.spinA-=dt*c.w; k.spin.rotation.z=k.spinA;
    const strut=g.type==='mp', U=strut?SL:SU, Lw=strut?SU:SL, d=U.clone().sub(Lw), len=d.length(), u=d.clone().divideScalar(len);
    orient(k.sBody,U.clone().addScaledVector(u,-k.bodyL),U); orient(k.sShaft,Lw,U.clone().addScaledVector(u,-0.02));
    if(strut)orient(k.spring,SU.clone().addScaledVector(u,0.04),SU.clone().addScaledVector(u,0.04+len*0.45));   // strut: the spring hangs below the top mount, round the strut body
@@ -258,7 +258,7 @@ function makeCar3D(car,veh,opts){
     orient(m,U.clone().addScaledVector(u,-(k.bodyL-0.035-t.a*sh.S)).add(off),U.clone().addScaledVector(u,-(k.bodyL-0.035-t.b*sh.S)).add(off));
     m.material.emissiveIntensity=t.check?Math.min(1,t.open*1.4):Math.min(1,Math.abs(t.Q)*3000);});
    const x=Math.max(-1,Math.min(1,sh.v/(big?1.5:0.6))); tmp.copy(grey).lerp(x>0?cc:rc,Math.min(1,Math.abs(x)*1.2)); k.sBody.material.color.copy(tmp);}
-  for(let a=0;a<2;a++){const B=beams[a]; if(!B)continue; const c0=C[2*a],c1=C[2*a+1], A0=V3(c0.x,car.rt-car.h+c0.s,c0.y*0.9), A1=V3(c1.x,car.rt-car.h+c1.s,c1.y*0.9);
+  for(let a=0;a<2;a++){const B=beams[a]; if(!B)continue; if(skinS.det&&skinS.det.hideBeam){B.beam.visible=B.pan.visible=B.pumpkin.visible=false; continue;} const c0=C[2*a],c1=C[2*a+1], A0=V3(c0.x,car.rt-car.h+c0.s,c0.y*0.9), A1=V3(c1.x,car.rt-car.h+c1.s,c1.y*0.9);
    orient(B.beam,A0,A1); B.pumpkin.position.copy(A0).lerp(A1,0.5); orient(B.pan,V3(c0.x+(a?0.25:-0.25),car.rt-car.h+c0.s+0.08,c0.y*0.75),V3(c1.x+(a?0.25:-0.25),car.rt+0.12-car.h,c1.y*0.72));}
  }
  // ---- skin: a body lofted through measurements of a reference model (tools/car_skin.py), on the cars that have one. It hangs
