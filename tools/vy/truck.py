@@ -15,7 +15,7 @@ M = np.array([[0, 0, .8303154744163365, -.30874302978061374], [0, 1.013255569509
 
 def reference(m, ref_dir):
     import scipy.sparse as sp, scipy.sparse.csgraph as cg
-    P = cs.load_glb(os.path.join(ref_dir, 'trophy_truck.glb')); cnt = {}
+    P = cs.load_glb(os.path.join(ref_dir, 'trophy_truck.glb')); q = np.concatenate([p['tri'].reshape(-1, 3) for p in P if p['node'].startswith('SpareTire')]) @ M[:, :3].T + M[:, 3]; spare_c = (q.min(0) + q.max(0)) / 2
 
     def put(part, mat, V, F, k=1.0, deg=40):
         if k < 1 and len(F) > 60: V, F = qem(V, F, int(len(F) * k), .003)
@@ -23,6 +23,9 @@ def reference(m, ref_dir):
     for i, p in enumerate(P):
         n, mt = p['node'], p['mat']; q = (p['tri'] @ M[:, :3].T + M[:, 3])[:, ::-1]; key = np.round(q.reshape(-1, 3) / 2e-4).astype(np.int64); _, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); V = q.reshape(-1, 3)[ix]; F = inv.reshape(-1, 3); F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
         if not len(F): continue
+        # the body is squeezed lengthwise to the game's wheelbase; anything round goes back to one scale about its own centre
+        rd = (1.0133, [1.548, -.35, 0]) if n.startswith(('RIM_RF', 'TYRE_RF', 'Disc_RF', 'Caliper_RF')) else (.9438, spare_c) if n.startswith('SpareTire') else (.9438, None) if n.startswith('STEER') else None
+        if rd: c = np.array(rd[1]) if rd[1] is not None else (V.min(0) + V.max(0)) / 2; V = c + (V - c) * [rd[0] / .8303154744, rd[0] / 1.0132555695, 1]
         _, l = cg.connected_components(sp.coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(V),) * 2), directed=False); lf = l[F[:, 0]]; C = [F[lf == j] for j in np.unique(lf)]
         box_ = lambda f: (V[np.unique(f)].min(0), V[np.unique(f)].max(0)); s = 'R' if V[:, 2].mean() > 0 else 'L'
         if n.startswith('Body_'):
