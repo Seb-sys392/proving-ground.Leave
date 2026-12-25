@@ -12,12 +12,12 @@ function engSynth(sr){
  const run=(f,x)=>{const y=f.b0*x+f.b1*f.x1+f.b2*f.x2-f.a1*f.y1-f.a2*f.y2;f.x2=f.x1;f.x1=x;f.y2=f.y1;f.y1=y;return y;};
  const NB=2, DL=8192, dl=[new Float32Array(DL),new Float32Array(DL)], wi=[0,0], pul=[[],[]];
  const mufA=[bq(),bq()], mufB=[bq(),bq()], body=[bq(),bq()], inBP=bq(), inLP=bq(), tick=bq(), cabL=bq(), cabR=bq(), hpL=bq(), hpR=bq();
- let th=0, rpm=800, rpmT=800, blow=0.5, blowT=0.5, thr=0, thrT=0, cut=0, lastTh=0, inEnv=0, pops=0, lis='';
+ let th=0, rpm=800, rpmT=800, blow=0.5, blowT=0.5, thr=0, thrT=0, cut=0, lastTh=0,cylA=null, inEnv=0, pops=0, lis='';
  function setup(){const m=cfg.muf; for(let b=0;b<NB;b++){coef(mufA[b],'lp',m==='race'?5200:m==='sport'?2000:850,0.7);coef(mufB[b],'lp',m==='race'?9000:m==='sport'?3600:1500,0.6);coef(body[b],'bp',m==='race'?160:110,1.2);}
   coef(inLP,'lp',2500,0.7); coef(tick,'bp',6500,3); coef(hpL,'hp',25,0.7);coef(hpR,'hp',25,0.7);
   const cab=cfg.listen==='cabin'; coef(cabL,'lp',cab?700:12000,0.7);coef(cabR,'lp',cab?700:12000,0.7); lis=cfg.listen;}
  setup();
- function msg(m){if(m.type==='ecfg'){Object.assign(cfg,m);setup();return;} if(m.type==='eng'){rpmT=m.rpm;blowT=m.blow;thrT=m.thr;cut=m.cut;if(cfg.listen!==m.listen&&m.listen){cfg.listen=m.listen;setup();}}}
+ function msg(m){if(m.type==='ecfg'){Object.assign(cfg,m);setup();return;} if(m.type==='eng'){rpmT=m.rpm;blowT=m.blow;thrT=m.thr;cut=m.cut;cylA=m.cyl||null;if(cfg.listen!==m.listen&&m.listen){cfg.listen=m.listen;setup();}}}
  function proc(L,R,n){
   const cab=cfg.listen==='cabin';
   for(let i=0;i<n;i++){
@@ -25,7 +25,7 @@ function engSynth(sr){
    const dth=rpm/60*360/sr; th+=dth; if(th>=720)th-=720;
    // fire each cylinder when the crank passes its exhaust-valve opening
    for(let c=0;c<cfg.fire.length;c++){const a=(cfg.fire[c]+180)%720; const crossed=(lastTh<=a&&th>a)||(lastTh>th&&(a>lastTh||a<=th));
-    if(crossed){const b=cfg.bank[c]||0, len=Math.max(8,Math.round(70/dth)), A=(cut?0.08:Math.pow(Math.max(0.02,blow),0.75))*(0.94+0.12*rnd());
+    if(crossed){const b=cfg.bank[c]||0, len=Math.max(8,Math.round(70/dth)), A=(cut?0.08:Math.pow(Math.max(0.02,blow),0.75))*(0.94+0.12*rnd())*(cylA?0.04+0.96*(cylA[c]==null?1:cylA[c]):1);
      pul[b].push({n:0,len,A,d:Math.round((cfg.banks[b]?cfg.banks[b].hdr:0)*0.004*sr)}); inEnv=1;}}
    lastTh=th;
    // overrun crackle: unburnt fuel lighting in a hot open exhaust

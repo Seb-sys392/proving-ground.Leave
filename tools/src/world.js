@@ -34,7 +34,8 @@ try{
  const cam=new THREE.PerspectiveCamera(60,1,0.05,3000);
  const hemi=new THREE.HemisphereLight(0xdfefff,0x5a5040,0.75); scene.add(hemi);
  const sun=new THREE.DirectionalLight(0xfff4e0,0.95); sun.position.set(80,140,40); sun.castShadow=S.gfx!=='low'; sun.shadow.mapSize.set(2048,2048);
- Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:400}); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.035;   // no shadow acne stripes scene.add(sun); scene.add(sun.target);
+ Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:400}); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.035;   // no shadow acne stripes
+ scene.add(sun); scene.add(sun.target);
  try{scene.environment=makeEnvironment(ren);}catch(e){}
  ren.outputColorSpace=THREE.SRGBColorSpace; if('useLegacyLights' in ren)ren.useLegacyLights=true; ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.1;
 
@@ -152,20 +153,20 @@ function rideProxy(k){return {ride:k,kind:KIND,car:k.car,ctl:k.ctl,E:k.E,dt0:{en
 function spawnRide(where){if(car3&&R)R.scene.remove(car3.root);
  if(KIND==='plane'){const air=(where||S.spawn)==='air', sp=air?[-120,60,0.6]:((where||S.spawn)==='afb'&&T.SPAWN.afb?T.SPAWN.afb:T.SPAWN.runway); ride=createPlane(RKEY,T,[sp[0],0,sp[1]],sp[2],air); ride.wind=windVec(); if(R){ride3=plane3D(ride);}}
  else{const sp=T.SPAWN[where||S.spawn]||T.SPAWN.circuit; ride=createBike(RKEY,T,[sp[0],0,sp[1]],sp[2]); ride.aw=S.tc!==false; if(R){ride3=bike3D(ride);}}
- veh=rideProxy(ride); if(R){car3={root:ride3.root,update:(v,dt)=>ride3.update(ride,dt),setSee:on=>ride3.setSee&&ride3.setSee(on)}; if(ride3.setSee)ride3.setSee(S.see); linearize(car3.root); R.scene.add(car3.root); softInit();}
+ veh=rideProxy(ride); if(R){car3={root:ride3.root,update:(v,dt)=>ride3.update(ride,dt),setSee:on=>ride3.setSee&&ride3.setSee(on)}; if(ride3.setSee)ride3.setSee(S.see); linearize(car3.root); R.scene.add(car3.root); softInit();} camList(); syncCam(); if(SP.el)sysPanel(SP.on&&!!veh.sys); SP.nl=0; sysCard();
  $('carName').textContent=ride.car.name.replace(/\s*\(.*\)/,''); $('carNote').textContent=(KIND==='plane'?PLANE_NOTE+` Rotate at about ${ride.P.vr} m/s (${Math.round(ride.P.vr/0.5144)} kn).`+(S.invPitch?' Pitch is swapped (W pulls up).':''):BIKE_NOTE); camSnap=true; sendCfg(); hooks.onSpawn&&hooks.onSpawn(RKEY);}
 const BIKE_NOTE='A/D lean, W throttle, S brakes, Space rear brake, E/Q shift. Watch the steering angle: to lean into a turn the bike first steers the other way (countersteer).';
 const PLANE_NOTE='Fighters: T thrust vectoring, L fly-by-wire limiter. M shows the world map. K sets the jet warnings (loud, normal, off). Shift / Ctrl throttle, W/S or arrows pitch (S pulls up; I swaps it), A/D roll, Q/E rudder, F flaps, G gear, B brakes, X afterburner (jets with reheat). Lift off near the rotate speed shown here.';
 function spawn(where){if(KIND!=='car')return spawnRide(where); const sp=MODE==='challenge'?T.SPAWN[S.spawn]:MODE!=='free'?gridSpawn(opts.grid||0):T.SPAWN[where||S.spawn]; if(car3&&R)R.scene.remove(car3.root);
  veh=createVehicle(S.car,T,[sp[0],0,sp[1]],sp[2],{abs:S.abs,tc:S.tc}); veh.auto=S.auto; placeVehicle(veh,[sp[0],0,sp[1]],sp[2]);
- if(R){car3=makeCar3D(CARS[S.car],veh,{see:S.see}); linearize(car3.root); R.scene.add(car3.root); softInit();}
+ if(R){car3=makeCar3D(CARS[S.car],veh,{see:S.see,main:true}); linearize(car3.root); R.scene.add(car3.root); softInit();}
  $('carName').textContent=CARS[S.car].name.replace(/\s*\(.*\)/,''); $('carNote').textContent=NOTES[S.car]||opts.note||''; camSnap=true; sendCfg(); resetLog(); lapReset(); hooks.onSpawn&&hooks.onSpawn(S.car);}
 function recover(){if(!veh)return; if(CHID){chReset(); return;} if(ride){if(KIND==='bike'){Object.assign(ride,{crash:null,phi:0,dphi:0,th:0,dth:0,v:0,delta:0,air:false}); ride.y=T.height(ride.x,ride.z);} else {const p=ride.p.slice(); spawnRide('air'); ride.p=[p[0],Math.max(p[1],T.height(p[0],p[2])+400),p[2]];} camSnap=true; return;} const e=qrot(veh.q,[1,0,0]); placeVehicle(veh,[veh.p[0],0,veh.p[2]],Math.atan2(-e[2],e[0])); camSnap=true;}
 // ---------- controls ----------
 const keys=new Set(); let thr=0,brk=0,steer=0,hand=0, mouseX=0.5, padPrev={};
 addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return; keys.add(e.code);
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
- if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(e.code==='KeyR')recover(); if(e.code==='KeyT'&&ride&&ride.P.tvc){ride.tvcOn=!(ride.tvcOn||(ride.tvcOn!==false&&ride.P.tvc.on)); const n=$('carNote'); if(n)n.textContent=ride.P.tvc.name+(ride.tvcOn?' on':' off')+' (T)'; return;}
+ if(e.repeat)return; if(e.code==='KeyE')veh&&(veh.ctl.up=1); if(e.code==='KeyQ')veh&&(veh.ctl.dn=1); if(e.code==='KeyC')cycleCam(); if(sysOn()){if(e.code==='KeyI')sysPanel(); if(e.code==='KeyB')bonnetKey(); if(e.code==='KeyX')sysKey(veh.sys);} if(e.code==='KeyR')recover(); if(e.code==='KeyT'&&ride&&ride.P.tvc){ride.tvcOn=!(ride.tvcOn||(ride.tvcOn!==false&&ride.P.tvc.on)); const n=$('carNote'); if(n)n.textContent=ride.P.tvc.name+(ride.tvcOn?' on':' off')+' (T)'; return;}
  if(e.code==='KeyL'&&ride&&ride.P.fbw){ride.fbw=ride.fbw===false; const n=$('carNote'); if(n)n.textContent='Fly-by-wire limiter '+(ride.fbw===false?'OFF: you can pull past the AoA and g limits':'on')+' (L)'; return;}
  if(e.code==='KeyO'){S.tod=(S.tod+1)%TODS.length; save(); applyTOD(); window.__todSync&&window.__todSync(); return;}
  if(e.code==='KeyH'){helpEl.style.display=helpEl.style.display==='none'?'block':'none'; return;}
@@ -355,8 +356,9 @@ function buildNight(sc){const W=T.W, warm=[], white=[], green=[], red=[];
  const pts=(arr,col,size)=>{if(!arr.length)return null; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3)); const p=new THREE.Points(g,new THREE.PointsMaterial({color:col,size,sizeAttenuation:false,fog:false,depthWrite:false})); p.frustumCulled=false; sc.add(p); return p;};
  NIGHT=[pts(warm,0xffc27a,2.6),pts(white,0xfff6e0,3),pts(green,0x4dff7a,3.4),pts(red,0xff3a2a,3.4)].filter(Boolean); nightApply();}
 function nightApply(){const d=R&&isDark(); if(NIGHT)for(const p of NIGHT)p.visible=!!d; if(HEAD)HEAD.intensity=d?(TODS[S.tod].name==="night"?9:3):0;}
+function headK(){if(!sysOn())return 1; const Y=veh.sys, P=Y.P; return P.loom_front.d>0.75||P.fusebox.d>0.8?0:((P.headlamp_L.d<0.45?1:0)+(P.headlamp_R.d<0.45?1:0))/2*Math.max(0,Math.min(1,(Y.V-6)/7));}
 function headTick(){if(!R||!veh)return; if(!HEAD){HEAD=new THREE.SpotLight(0xfff1d8,0,160,0.42,0.55,1.5); HEAD.castShadow=false; R.scene.add(HEAD); R.scene.add(HEAD.target); nightApply();}
- if(!HEAD.intensity)return; const L=KIND==='plane'?[ride.P.len*0.4,-0.4*ride.u,0]:KIND==='bike'?[0.95,0.95,0]:[veh.car.len*0.48,0.1,0], A=KIND==='plane'?[120,-10,0]:[40,-3,0];
+ if(isDark()&&sysOn())HEAD.intensity=(TODS[S.tod].name==='night'?9:3)*headK(); if(!HEAD.intensity)return; const L=KIND==='plane'?[ride.P.len*0.4,-0.4*ride.u,0]:KIND==='bike'?[0.95,0.95,0]:[veh.car.len*0.48,0.1,0], A=KIND==='plane'?[120,-10,0]:[40,-3,0];
  const a=qrot(veh.q,L), b=qrot(veh.q,[L[0]+A[0],L[1]+A[1],L[2]+A[2]]); HEAD.position.set(veh.p[0]+a[0],veh.p[1]+a[1],veh.p[2]+a[2]); HEAD.target.position.set(veh.p[0]+b[0],veh.p[1]+b[1],veh.p[2]+b[2]); HEAD.target.updateMatrixWorld();}
 // ---------- soft body: the car's frame is a node-and-beam structure that dents, buckles and stays bent ----------
 // Nodes sit at every member end, where a member meets another part-way along it, and every 0.4 m along each member. Beams join
@@ -372,9 +374,9 @@ function softInit(){SB=null; if(!R||!car3||KIND==='bike')return; const plane=KIN
  const src=plane?ride:veh;
  const P=[], key=new Map(), q=v=>Math.round(v.x/0.02)+','+Math.round(v.y/0.02)+','+Math.round(v.z/0.02);
  const node=v=>{const k=q(v); if(key.has(k))return key.get(k); for(let i=0;i<P.length/3;i++){const dx=P[3*i]-v.x, dy=P[3*i+1]-v.y, dz=P[3*i+2]-v.z; if(dx*dx+dy*dy+dz*dz<0.0004){key.set(k,i); return i;}} P.push(v.x,v.y,v.z); const i=P.length/3-1; key.set(k,i); return i;};
- for(const m of F.members){node(m.A); node(m.B);}
- const ends=F.members.flatMap(m=>[m.A,m.B]), beams=[], mem=[];
- for(const m of F.members){const AB=m.B.clone().sub(m.A), L=AB.length(), u=AB.clone().divideScalar(L), ts=[[0,node(m.A)],[1,node(m.B)]];
+ for(const m of F.cage?[]:F.members){node(m.A); node(m.B);} if(F.cage)for(const p of F.cage.P)P.push(...p);
+ const ends=F.members.flatMap(m=>[m.A,m.B]), beams=F.cage?F.cage.B.slice():[], mem=[];
+ for(const m of F.cage?[]:F.members){const AB=m.B.clone().sub(m.A), L=AB.length(), u=AB.clone().divideScalar(L), ts=[[0,node(m.A)],[1,node(m.B)]];
   for(const e of ends){const t=e.clone().sub(m.A).dot(u)/L; if(t<=0.02||t>=0.98)continue; const off=m.A.clone().addScaledVector(AB,t).distanceTo(e); if(off<0.015)ts.push([t,node(e)]);}
   const nsub=Math.floor(L/0.4); for(let k=1;k<=nsub;k++){const t=k/(nsub+1); if(ts.some(([tt])=>Math.abs(tt-t)*L<0.12))continue; ts.push([t,node(m.A.clone().addScaledVector(AB,t))]);}
   ts.sort((a,b)=>a[0]-b[0]); const ch=ts.filter((x,i)=>i===0||x[1]!==ts[i-1][1]);
@@ -393,15 +395,16 @@ function softInit(){SB=null; if(!R||!car3||KIND==='bike')return; const plane=KIN
  // other parts (joint balls, engine, gearbox, shock towers) ride on their nearest node
  // weights over the three nearest nodes, so a part spread over several mounts (an engine) moves with all of them
  const near=(x,y,z)=>{const d=[]; for(let i=0;i<N;i++)d.push([i,Math.sqrt((P[3*i]-x)**2+(P[3*i+1]-y)**2+(P[3*i+2]-z)**2)]); d.sort((a,b)=>a[1]-b[1]); const s3=d.slice(0,3).map(([i,r])=>[i,1/(r+0.05)]), t=s3.reduce((a,x)=>a+x[1],0); return s3.map(([i,w])=>[i,w/t]);};
- const memO=new Set(mem.map(m=>m.o)), att=F.children.filter(o=>!memO.has(o)&&o.name!=='skin').map(o=>({o,p0:o.position.clone(),n:near(o.position.x,o.position.y,o.position.z)}));
+ if(F.cage)core.set(F.cage.core);
+ const memO=new Set(mem.map(m=>m.o)), att=(F.cage?[]:F.children).filter(o=>!memO.has(o)&&o.name!=='skin').map(o=>({o,p0:o.position.clone(),n:near(o.position.x,o.position.y,o.position.z)}));
  // body contact points and suspension mounts read the dent from nearby nodes
  const hullW=plane?[]:veh.hull0.map(h=>{const d=[]; for(let i=0;i<N;i++){const r=Math.hypot(P[3*i]-h[0],P[3*i+1]-h[1],P[3*i+2]-h[2]); if(r<0.9)d.push([i,1/(r+0.05)]);} d.sort((a,b)=>b[1]-a[1]); const s=d.slice(0,4), t=s.reduce((a,x)=>a+x[1],0)||1; return s.map(([i,w])=>[i,w/t]);});
  const sus=plane?[]:C.map(c=>{c.x0=c.x; c.y0=c.y; c.dz=0; const r=[]; for(let i=0;i<N;i++)if(Math.hypot(P[3*i]-c.x,P[3*i+2]-c.y)<0.45)r.push(i); return r;});
  // crush per m/s above 2.5 m/s, the cap, and the size of the dent: a light airframe crushes further and over a span scaled to its size
  const sc=plane?{k:0.06,cap:0.3*ride.P.len,R:Math.max(0.25,ride.u)}:{k:0.042,cap:0.75,R:1};
- SB={F,near,N,X,X0,H,Vv,Pv,beams,BL0,BL,core,mem,att,hullW,sus,src,plane,sc,skin:null,last:(src.impacts&&src.impacts.length)?src.impacts[src.impacts.length-1].t:-1,awake:0};}
+ SB={F,kz:F.cage?F.cage.kz:null,near,N,X,X0,H,Vv,Pv,beams,BL0,BL,core,mem,att,hullW,sus,src,plane,sc,skin:null,last:(src.impacts&&src.impacts.length)?src.impacts[src.impacts.length-1].t:-1,awake:0};}
 // the aircraft skin (it loads after the frame): each vertex follows its three nearest structure nodes
-function softSkin(S){const sk=S.F.getObjectByName('skin'); if(!sk)return; S.F.updateMatrixWorld(true); const inv=new THREE.Matrix4().copy(S.F.matrixWorld).invert(), out=[], v=new THREE.Vector3(), X0=S.X0;
+function softSkin(S){if(S.F.cage){if(S.F.detail){S.F.detail.bind(S); S.skin=[];} return;} const sk=S.F.getObjectByName('skin'); if(!sk)return; S.F.updateMatrixWorld(true); const inv=new THREE.Matrix4().copy(S.F.matrixWorld).invert(), out=[], v=new THREE.Vector3(), X0=S.X0;
  sk.traverse(o=>{if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return; const M=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld), Mi=new THREE.Matrix3().setFromMatrix4(M).invert();
   const g=o.geometry, pos=g.attributes.position, n0=pos.array.slice(), ni=new Int32Array(pos.count*3), nw=new Float32Array(pos.count*3);
   for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(M); let b0=-1,b1=-1,b2=-1,d0=1e9,d1=1e9,d2=1e9;
@@ -410,11 +413,11 @@ function softSkin(S){const sk=S.F.getObjectByName('skin'); if(!sk)return; S.F.up
    ni[3*i]=b0; ni[3*i+1]=Math.max(0,b1); ni[3*i+2]=Math.max(0,b2); nw[3*i]=w0/t; nw[3*i+1]=w1/t; nw[3*i+2]=w2/t;}
   out.push({g,pos,n0,ni,nw,Mi});});
  S.skin=out;}
-function softReset(){if(!SB)return; SB.X.set(SB.X0); SB.H.set(SB.X0); SB.Vv.fill(0); SB.BL.set(SB.BL0); SB.awake=0; softDraw(); if(!SB.plane)for(const c of veh.C){c.toe=0; if(c.x0!=null){c.x=c.x0; c.y=c.y0; c.dz=0;}}}
+function softReset(){if(!SB)return; if(SB.F.detail)SB.F.detail.reset(); SB.X.set(SB.X0); SB.H.set(SB.X0); SB.Vv.fill(0); SB.BL.set(SB.BL0); SB.awake=0; softDraw(); if(!SB.plane)for(const c of veh.C){c.toe=0; if(c.x0!=null){c.x=c.x0; c.y=c.y0; c.dz=0;}}}
 function softHit(im){const S=SB, d=Math.min(S.sc.cap,Math.max(0,(im.v-2.5)*S.sc.k)); if(d<=0.003)return; const Rr=(0.3+0.03*Math.min(60,im.v))*S.sc.R, n=im.n; let b=im.b;
  // the load reaches the structure at its nearest node (a wheel's contact patch is below the frame)
  {let bi=0,bd=1e9; for(let i=0;i<S.N;i++){const r=(S.X[3*i]-b[0])**2+(S.X[3*i+1]-b[1])**2+(S.X[3*i+2]-b[2])**2; if(r<bd){bd=r;bi=i;}} if(Math.sqrt(bd)>0.25)b=[S.X[3*bi],S.X[3*bi+1],S.X[3*bi+2]];}
- for(let i=0;i<S.N;i++){const r=Math.hypot(S.X[3*i]-b[0],S.X[3*i+1]-b[1],S.X[3*i+2]-b[2]); if(r>=Rr)continue; const f=Math.pow(1-(r/Rr)*(r/Rr),2)*(S.core[i]?0.25:1), u=d*f;
+ for(let i=0;i<S.N;i++){const r=Math.hypot(S.X[3*i]-b[0],S.X[3*i+1]-b[1],S.X[3*i+2]-b[2]); if(r>=Rr)continue; const f=Math.pow(1-(r/Rr)*(r/Rr),2)*(S.core[i]?0.25:1)*(S.kz?S.kz[i]:1), u=d*f;
   for(let k=0;k<3;k++){S.X[3*i+k]+=n[k]*u; S.H[3*i+k]+=n[k]*u*0.8; S.Vv[3*i+k]+=n[k]*u*7;}}
  S.awake=1.5;}
 function softTick(dt){const S=SB; if(!S||!veh)return; if(!S.plane&&veh.softReset){veh.softReset=false; softReset();}
@@ -431,7 +434,7 @@ function softTick(dt){const S=SB; if(!S||!veh)return; if(!S.plane&&veh.softReset
   for(let i=0;i<S.N;i++){const ex=X[3*i]-H[3*i], ey=X[3*i+1]-H[3*i+1], ez=X[3*i+2]-H[3*i+2], e=Math.hypot(ex,ey,ez), y=S.core[i]?0.04:0.015;
    if(e>y){const f=1-y/e; H[3*i]+=ex*f; H[3*i+1]+=ey*f; H[3*i+2]+=ez*f;}}            // the node yields: its shape follows
   for(let i=0;i<3*S.N;i++)V[i]=(X[i]-Pv[i])/h*0.96;}
- softDraw(); if(!S.plane)softFeed();}
+ if(!S.plane)softFeed(); softDraw();}
 function softDraw(){const S=SB, X=S.X, X0=S.X0, v3=new THREE.Vector3();
  for(const m of S.mem){const a=m.pos.array; for(let v=0;v<m.pos.count;v++){const i=m.vi[2*v], j=m.vi[2*v+1], w=m.vw[v];
    v3.set((X[3*i]-X0[3*i])*(1-w)+(X[3*j]-X0[3*j])*w,(X[3*i+1]-X0[3*i+1])*(1-w)+(X[3*j+1]-X0[3*j+1])*w,(X[3*i+2]-X0[3*i+2])*(1-w)+(X[3*j+2]-X0[3*j+2])*w).applyQuaternion(m.qi);
@@ -440,8 +443,9 @@ function softDraw(){const S=SB, X=S.X, X0=S.X0, v3=new THREE.Vector3();
  if(S.skin)for(const m of S.skin){const a=m.pos.array; let moved=false; for(let v=0;v<m.pos.count;v++){let dx=0,dy=0,dz=0; for(let k=0;k<3;k++){const n=m.ni[3*v+k], w=m.nw[3*v+k]; dx+=(X[3*n]-X0[3*n])*w; dy+=(X[3*n+1]-X0[3*n+1])*w; dz+=(X[3*n+2]-X0[3*n+2])*w;}
    if(dx||dy||dz)moved=true; v3.set(dx,dy,dz).applyMatrix3(m.Mi); a[3*v]=m.n0[3*v]+v3.x; a[3*v+1]=m.n0[3*v+1]+v3.y; a[3*v+2]=m.n0[3*v+2]+v3.z;}
   m.pos.needsUpdate=true; if(moved||m.dirty){m.g.computeVertexNormals(); m.dirty=moved;} m.g.boundingSphere=null;}
- for(const t of S.att){let dx=0,dy=0,dz=0; for(const [n,w] of t.n){dx+=(X[3*n]-X0[3*n])*w; dy+=(X[3*n+1]-X0[3*n+1])*w; dz+=(X[3*n+2]-X0[3*n+2])*w;} t.o.position.set(t.p0.x+dx,t.p0.y+dy,t.p0.z+dz); t.o.updateMatrix();}}
-function softFeed(){const S=SB, H=S.H, X0=S.X0;
+ for(const t of S.att){let dx=0,dy=0,dz=0; for(const [n,w] of t.n){dx+=(X[3*n]-X0[3*n])*w; dy+=(X[3*n+1]-X0[3*n+1])*w; dz+=(X[3*n+2]-X0[3*n+2])*w;} t.o.position.set(t.p0.x+dx,t.p0.y+dy,t.p0.z+dz); t.o.updateMatrix();}
+ if(S.F.detail&&S.F.detail.S===S)S.F.detail.deform(S);}
+function softFeed(){const S=SB, H=S.H, X0=S.X0; if(veh.sys&&S.F.detail&&S.F.detail.S)sysDamage(veh.sys,S.F.detail.disp);
  veh.hull.forEach((b,k)=>{const h0=veh.hull0[k]; let dx=0,dy=0,dz=0; for(const [i,w] of S.hullW[k]){dx+=(H[3*i]-X0[3*i])*w; dy+=(H[3*i+1]-X0[3*i+1])*w; dz+=(H[3*i+2]-X0[3*i+2])*w;} b[0]=h0[0]+dx; b[1]=h0[1]+dy; b[2]=h0[2]+dz;});
  veh.C.forEach((c,ci)=>{const ns=S.sus[ci]; if(!ns.length)return; let dx=0,dz=0,m=0,ws=1e-9; for(const i of ns){const ex=H[3*i]-X0[3*i], ez=H[3*i+2]-X0[3*i+2], e=Math.hypot(ex,H[3*i+1]-X0[3*i+1],ez); dx+=ex*e; dz+=ez*e; ws+=e; m=Math.max(m,e);} dx/=ws; dz/=ws;   // weighted to the mounts that moved most
   c.toe=Math.max(-0.12,Math.min(0.12,(c.a===0?1:-1)*(-dx*0.5*Math.sign(c.y||1))+dz*0.4)); c.dmg=Math.max(c.dmg,m/0.2);
@@ -505,17 +509,19 @@ function drawWorldMap(){const x=wmapC.getContext('2d'), W=T.W, E=T.EXT, S2=560/(
  const p=veh.p, [a,b]=P(p[0],p[2]), f=qrot(veh.q,[1,0,0]); x.fillStyle='#e8251a'; x.beginPath(); x.arc(a,b,5,0,TAU); x.fill(); x.strokeStyle='#e8251a'; x.lineWidth=2; x.beginPath(); x.moveTo(a,b); x.lineTo(a+f[0]*14,b+f[2]*14); x.stroke();
  x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(0,530,560,30); x.fillStyle='#fff'; x.textAlign='left'; x.fillText(`World ${SEED} · M closes the map · N makes a new world (free play)`,10,549);}
 // ---------- cameras ----------
-const CAMS=[['chase','Chase'],['cockpit','Cockpit'],['wheel','Wheel'],['orbit','Orbit']]; let camSnap=true, orbit={th:0.6,ph:0.35,d:9};
+// @@SYSUI@@
+const CAMS0=[['chase','Chase'],['cockpit','Cockpit'],['wheel','Wheel'],['orbit','Orbit']]; var CAMS=CAMS0; let bayO={th:0.35,ph:0.62,d:2.1}, camSnap=true, orbit={th:0.6,ph:0.35,d:9};
 function cycleCam(){const i=CAMS.findIndex(c=>c[0]===S.cam);S.cam=CAMS[(i+1)%CAMS.length][0];syncCam();save();camSnap=true;sendCfg();}
-const segCam=$('segCam'); segCam.innerHTML=CAMS.map(([k,t])=>`<button type="button" data-v="${k}">${t}</button>`).join('');
+const segCam=$('segCam'); function camList(){CAMS=veh&&veh.sys&&!ride?CAMS0.concat([['bay','Engine bay']]):CAMS0; if(S.cam==='bay'&&CAMS===CAMS0)S.cam='chase'; segCam.innerHTML=CAMS.map(([k,t])=>`<button type="button" data-v="${k}">${t}</button>`).join('');} camList();
 const syncCam=()=>{for(const b of segCam.children)b.setAttribute('aria-pressed',String(b.dataset.v===S.cam));}; syncCam();
 segCam.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.cam=b.dataset.v;syncCam();save();camSnap=true;sendCfg();};
 {const cv=$('gl'), pts=new Map(); cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);});
  cv.addEventListener('pointermove',e=>{if(pts.has(e.pointerId)&&S.cam==='cockpit'&&KIND==='plane'&&e.pointerType==='mouse'){const p=pts.get(e.pointerId); HL.yaw=Math.max(-2.6,Math.min(2.6,HL.yaw+(e.clientX-p[0])*0.005)); HL.pitch=Math.max(-0.8,Math.min(1.3,HL.pitch-(e.clientY-p[1])*0.005)); pts.set(e.pointerId,[e.clientX,e.clientY]); return;}
+  if(pts.has(e.pointerId)&&S.cam==='bay'){const p=pts.get(e.pointerId); bayO.th+=(e.clientX-p[0])*0.008; bayO.ph=Math.max(-0.2,Math.min(1.45,bayO.ph+(e.clientY-p[1])*0.006)); pts.set(e.pointerId,[e.clientX,e.clientY]); return;}
   if(!pts.has(e.pointerId)||S.cam!=='orbit')return;const p=pts.get(e.pointerId);orbit.th+=(e.clientX-p[0])*0.008;orbit.ph=Math.max(0.02,Math.min(1.4,orbit.ph+(e.clientY-p[1])*0.006));pts.set(e.pointerId,[e.clientX,e.clientY]);});
  for(const ev of ['pointerup','pointercancel'])cv.addEventListener(ev,e=>pts.delete(e.pointerId));
  cv.addEventListener('dblclick',()=>{HL.yaw=0; HL.pitch=0;});
- cv.addEventListener('wheel',e=>{if(S.cam!=='orbit')return;e.preventDefault();orbit.d=Math.max(2,Math.min(60,orbit.d*Math.exp(e.deltaY*0.001)));},{passive:false});}
+ cv.addEventListener('wheel',e=>{if(S.cam==='bay'){e.preventDefault(); bayO.d=Math.max(0.6,Math.min(6,bayO.d*Math.exp(e.deltaY*0.001))); return;} if(S.cam!=='orbit')return;e.preventDefault();orbit.d=Math.max(2,Math.min(60,orbit.d*Math.exp(e.deltaY*0.001)));},{passive:false});}
 const HL={yaw:0,pitch:0,g:0};   // the pilot's head: look angles (drag in the cockpit view) and the g it is pushed down by
 const camPos=R?new THREE.Vector3():null, camLook=R?new THREE.Vector3():null, camOff=R?new THREE.Vector3():null, lookOff=R?new THREE.Vector3():null;
 function camera(dt){const c=R.cam, car=veh.car, p=new THREE.Vector3(...veh.p), ex=qrot(veh.q,[1,0,0]), ey=qrot(veh.q,[0,1,0]), ez=qrot(veh.q,[0,0,1]);
@@ -530,17 +536,19 @@ function camera(dt){const c=R.cam, car=veh.car, p=new THREE.Vector3(...veh.p), e
   pos=toW(ep); look=toW([ep[0]+dir[0]*30,ep[1]+dir[1]*30,ep[2]+dir[2]*30]); k=1;}
  else if(S.cam==='cockpit'&&ride){pos=toW(KIND==='plane'?[ride.P.len*(0.36-ride.P.cock)-0.35*ride.u,(ride.P.cockY||0.78)*ride.u*(ride.P.jet?1:1),0]:[0.05,0.82,0]); look=toW(KIND==='plane'?[40,0.5,0]:[20,0.3,0]); k=1;}
  else if(S.cam==='wheel'&&ride){pos=toW(KIND==='plane'?[2*ride.u,1.2*ride.u,-ride.P.b*0.65]:[0.3,0.1,-2.6]); look=toW([KIND==='plane'?-1:0,0,0]); k=1;}
+ else if(S.cam==='bay'){const cp=Math.cos(bayO.ph), c0=[1.62,0.08,0]; pos=toW([c0[0]+bayO.d*cp*Math.cos(bayO.th),c0[1]+bayO.d*Math.sin(bayO.ph),bayO.d*cp*Math.sin(bayO.th)]); look=toW(c0); k=1;}
+ else if(S.cam==='cockpit'&&det()){pos=toW([-0.02,0.64,0.37]); look=toW([20,-0.6,0.37]); k=1;}
  else if(S.cam==='cockpit'){pos=toW([-0.15*car.wb+(car.style==='911'?-0.1:0),(car.ht||1.3)-car.h-0.32,0.36]); look=toW([20,(car.ht||1.3)-car.h-0.9,0.36]); k=1;}
  else if(S.cam==='wheel'){pos=toW([veh.C[0].x+1.6,car.rt-car.h+0.3,-car.tf/2-1.4]); look=toW([veh.C[0].x,car.rt-car.h+0.35,-car.tf/2+0.1]); k=1;}
  else {pos=p.clone().add(new THREE.Vector3(Math.cos(orbit.ph)*Math.cos(orbit.th)*orbit.d,Math.sin(orbit.ph)*orbit.d+0.5,Math.cos(orbit.ph)*Math.sin(orbit.th)*orbit.d)); look=p.clone(); k=1;}
- const inCk=S.cam==='cockpit'&&KIND==='plane'; const gy=T.height(pos.x,pos.z)+0.4; if(pos.y<gy&&!inCk)pos.y=gy;
+ const inCk=S.cam==='cockpit'&&KIND==='plane'; const gy=T.height(pos.x,pos.z)+(S.cam==='bay'?0.05:0.4); if(pos.y<gy&&!inCk)pos.y=gy;
  // smooth the offset from the vehicle, not the world position: a world-space lag puts the camera v/4 behind (50 m at 400 kn)
- pos.sub(p); look.sub(p); if(camSnap){camOff.copy(pos);lookOff.copy(look);camSnap=false;} else {camOff.lerp(pos,k);lookOff.lerp(look,k);} camPos.copy(p).add(camOff); camLook.copy(p).add(lookOff); {const gy2=T.height(camPos.x,camPos.z)+0.4; if(camPos.y<gy2&&!inCk)camPos.y=gy2;}
+ pos.sub(p); look.sub(p); if(camSnap){camOff.copy(pos);lookOff.copy(look);camSnap=false;} else {camOff.lerp(pos,k);lookOff.lerp(look,k);} camPos.copy(p).add(camOff); camLook.copy(p).add(lookOff); {const gy2=T.height(camPos.x,camPos.z)+(S.cam==='bay'?0.05:0.4); if(camPos.y<gy2&&!inCk)camPos.y=gy2;}
  c.position.copy(camPos); c.up.set(0,1,0); if(S.cam==='cockpit'){c.up.set(ey[0],ey[1],ey[2]);} c.lookAt(camLook);
  // depth precision: the near plane decides it (it falls as near/z²), so keep near as far out as the view allows and far no
  // further than the fog hides. With near 0.05 m and far 20 km, two surfaces 5 cm apart fought for the same pixel beyond
  // about 100 m, which showed as flickering roads, markings and paving.
- const cd=camPos.distanceTo(p); c.near=S.cam==='cockpit'?0.12:Math.min(1.5,Math.max(0.12,cd*0.08));
+ const cd=camPos.distanceTo(p); c.near=S.cam==='cockpit'?0.12:Math.min(1.5,Math.max(S.cam==='bay'?0.05:0.12,S.cam==='bay'?0.05:cd*0.08));
  c.fov=S.cam==='cockpit'?(inCk&&ride3&&ride3.cockpit?ride3.cockpit.fov:70):58; if(KIND==='plane'){c.far=11000; if(R.scene.fog&&R.scene.fog.far<7500){R.scene.fog.near=900; R.scene.fog.far=7500;}} else {c.far=3600; if(R.scene.fog&&R.scene.fog.far<2600){R.scene.fog.near=300; R.scene.fog.far=2600;}} c.updateProjectionMatrix();
  // the shadow camera follows the vehicle in whole shadow-map texels, so shadow edges do not crawl as it moves
  const so=SUNOFF, sl=Math.hypot(so[0],so[1],so[2]), d=[-so[0]/sl,-so[1]/sl,-so[2]/sl], rgt=[d[2],0,-d[0]], rl=Math.hypot(rgt[0],rgt[2])||1; rgt[0]/=rl; rgt[2]/=rl;
@@ -682,7 +690,7 @@ function chTick(dt){if(!CHID||!veh)return; const d=CHDEF[CHID]; if(!d)return; if
   (CH.st==='done'?(CH.fail?`<div style="color:#ff8a7a;font-weight:700">${CH.fail}</div>`:`<div style="color:#8fe39a;font-weight:700">${CH.text}</div>`)+'<div style="opacity:.8;margin-top:6px">R tries again</div>':`<div style="font-variant-numeric:tabular-nums">${CH.line||(CH.st==='ready'?'Ready':'')}</div>`);}
 // ---------- per-mode text: start screen, side panel, help (H) ----------
 const KEYS={
- car:[['W / ↑','throttle'],['S / ↓','brake; hold at a standstill for reverse'],['A D / ← →','steer'],['Space','handbrake'],['E / Q','gear up / down (manual)'],['C','camera'],['R','recover'],['V','next vehicle'],['M','world map'],['N','new world (free play)'],['O','time of day'],['P','pause'],['H','this help'],['Gamepad','left stick, triggers, A handbrake, bumpers shift, Y camera, B recover']],
+ car:[['W / ↑','throttle'],['S / ↓','brake; hold at a standstill for reverse'],['A D / ← →','steer'],['Space','handbrake'],['E / Q','gear up / down (manual)'],['C','camera'],['R','recover (repairs the car)'],['I','engine bay panel (Holden)'],['B','bonnet (Holden)'],['X','start / stop engine (Holden)'],['V','next vehicle'],['M','world map'],['N','new world (free play)'],['O','time of day'],['P','pause'],['H','this help'],['Gamepad','left stick, triggers, A handbrake, bumpers shift, Y camera, B recover']],
  bike:[['W / ↑','throttle'],['S / ↓','front brake'],['Space','rear brake'],['A D / ← →','lean left / right (the rider countersteers for you)'],['E / Q','gear up / down'],['TC button','wheelie and stoppie control on / off'],['C','camera'],['R','pick the bike up'],['V','next bike'],['M','world map'],['N','new world (free play)'],['O','time of day'],['P','pause'],['H','this help'],['Gamepad','left stick lean, triggers throttle and brake']],
  plane:[['Shift / Ctrl','throttle up / down'],['W / S or ↑ ↓','pitch (S pulls the nose up; I swaps it)'],['A D / ← →','roll'],['Q / E','rudder; steers on the ground'],['F','flaps'],['G','landing gear up / down (not on the ground)'],['B or Space','wheel brakes (air brake in jets)'],['X','afterburner (jets with reheat)'],['T','thrust vectoring (fighters)'],['L','fly-by-wire limiter (fighters)'],['K','warning loudness: loud, normal, off'],['C','camera'],['R','recover in the air'],['V','next aircraft'],['M','world map'],['O','time of day'],['P','pause'],['H','this help'],['Gamepad','left stick pitch and roll, bumpers rudder, triggers throttle']]};
 const keyHTML=k=>KEYS[k].map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
@@ -848,9 +856,9 @@ function hudText(){if(ride)return rideHud();const sp=Math.abs(veh.speed)*3.6, e=
  $('spd').textContent=Math.round(sp); $('gear').textContent=veh.gear===-1?'R':veh.gear===0?'N':veh.gear;
  $('rpmI').style.width=Math.min(100,rpm/(e.redline*1.05)*100)+'%'; $('rpmRed').style.width=(100-e.redline/(e.redline*1.05)*100+4)+'%'; $('rpmT').textContent=Math.round(rpm/10)*10+' rpm';
  const absOn=veh.C.some(c=>c.abs<0.95), tcOn=veh.tcF<0.95;
- $('lamps').innerHTML=`<span class="lamp ${absOn?'on':''}">ABS${S.abs?'':' off'}</span><span class="lamp ${tcOn?'on':''}">TC${S.tc?'':' off'}</span><span class="lamp">${S.auto?'Auto':'Manual'}</span>`;
+ $('lamps').innerHTML=`<span class="lamp ${absOn?'on':''}">ABS${S.abs?'':' off'}</span><span class="lamp ${tcOn?'on':''}">TC${S.tc?'':' off'}</span><span class="lamp">${S.auto?'Auto':'Manual'}</span>`+(veh.sys?sysLamps():'');
  const s=veh.C.map(c=>T.SURF[c.surf].name); $('surf').textContent=`On ${[...new Set(s)].join(' / ')} · lateral ${(Math.abs(veh.ay)/9.81).toFixed(2)} g · slip angle ${(Math.abs(veh.slip)*57.3).toFixed(0)}°`;
- $('msg').innerHTML=veh.crash?`Crashed: ${veh.crash.msg}<small>Press R (or B on a gamepad) to recover the vehicle</small>`:veh.C.some(c=>c.flat)?'<small>A tyre is flat. Press R to recover.</small>':'';}
+ $('msg').innerHTML=veh.crash?`Crashed: ${veh.crash.msg}<small>${veh.sys?'Drive on with what still works, or press R to repair the car':'Press R (or B on a gamepad) to recover the vehicle'}</small>`:veh.C.some(c=>c.flat)?'<small>A tyre is flat. Press R to recover.</small>':'';}
 // ---------- lap timing: start line, two split points, track limits ----------
 let frozen=!!opts.frozen;
 const TK=T.trk, KS=TK.kStart, SPL=[Math.round(KS+TK.m/3)%TK.m,Math.round(KS+2*TK.m/3)%TK.m];
@@ -907,7 +915,7 @@ function cockpitTick(dt){const cp=KIND==='plane'&&ride3&&ride3.cockpit; const on
  const info={agl:ride.p[1]-T.height(ride.p[0],ride.p[2]),wind:ride.wind,t:ckT};
  if(osd){osdT-=dt; if(osdT<=0){osdT=1/30; const r=osdC.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1), W=Math.round(r.width*dpr), H=Math.round(r.height*dpr); if(osdC.width!==W||osdC.height!==H){osdC.width=W; osdC.height=H;} drawOSD(osdC.getContext('2d'),W,H,ride,info,cp.st);}}
  else cp.update(ride,dt,info);}
-function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now; genTick(now/1000); placeTick(dtR); if($('start').hidden&&!PAUSED){warnTick(dtR); gTick(dtR); chTick(dtR); trafficTick(dtR); crashWatch(); skidTick(); softTick(dtR);} if(R){fxTick(dtR); headTick(); cockpitTick(dtR);}
+function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now; genTick(now/1000); placeTick(dtR); if($('start').hidden&&!PAUSED){warnTick(dtR); gTick(dtR); chTick(dtR); trafficTick(dtR); crashWatch(); skidTick(); softTick(dtR);} if(R){fxTick(dtR); if(!PAUSED&&!ride&&veh)sysFrame(dtR); headTick(); cockpitTick(dtR);}
  if(veh&&$('start').hidden&&!PAUSED){inputs(dtR);
   acc+=dtR; let M=Math.floor(acc/DT); acc-=M*DT; if(ride){acc=0;} if(M>500){M=500;acc=0;}
   const N=Math.max(1,Math.min(60,Math.round(dtR*1000))), t0=veh.t, evs=[]; let k=-1;
@@ -919,7 +927,7 @@ function frame(now){const dtR=Math.min(0.05,(now-last)/1000); last=now; genTick(
   if(AU){const sd=M*DT||1e-3; AU.post({type:'frame',n:N,hs:STR.hs.map(a=>a.slice(0,N)),pf:STR.pf.map(a=>a.slice(0,N)),cv:STR.cv.map(a=>a.slice(0,N)),ch:STR.ch.slice(0,N),sq:STR.sq.slice(0,N),sf:STR.sf.slice(0,N),
    ev:evs.slice(-60).map(e=>({o:(e.t-t0)/sd*N,c:e.c,k:e.k,i:e.i||0,a:e.a})),sp:Math.abs(veh.speed),slow:1});
    if(ride&&ride.jet){const J=ride.jet; AU.post({type:'jet',...JETLAB.jetSound(J.e,J.S,J.C),where:S.cam==='cockpit'?'inside':S.cam==='chase'?'rear':'front',inside:S.cam==='cockpit'?1:0,vol:S.vol/100*0.9,agc:true,speed:ride.V*3.6,flyOn:0});} else
-   AU.post({type:'eng',rpm:veh.E.w*30/Math.PI,blow:veh.E.blow,thr:veh.E.thrEff,cut:veh.E.cut?1:0,listen:S.cam==='cockpit'?'cabin':'chase'});}
+   AU.post({type:'eng',rpm:veh.E.w*30/Math.PI,blow:veh.E.blow,thr:veh.E.thrEff,cut:veh.E.cut?1:0,cyl:veh.sys&&veh.sys.mis>0?veh.sys.cyl:null,raw:veh.sys?veh.sys.exh:0,listen:S.cam==='cockpit'?'cabin':'chase'});}
   lapTick(); othersTick(dtR); if(hooks.onTick&&now-tickT>100){tickT=now;hooks.onTick(lapInfo());}
   if(R){car3.update(veh,ride?dtR:M*DT); camera(dtR);}
   if(now-hudT>50){hudT=now;hudText();drawGrip();drawMap();}}
@@ -931,4 +939,5 @@ API.snapshot=snapshot; API.lapInfo=lapInfo; API.addOther=addOther; API.removeOth
 API.pushState=(id,s)=>{const it=others.get(id); if(!it)return; it.buf.push({at:performance.now(),s}); if(it.buf.length>8)it.buf.shift();};
 API.release=()=>{frozen=false;}; API.freeze=()=>{frozen=true;}; API.respawn=g=>{if(g!=null)opts.grid=g; spawn();};
 API.setCar=k=>{if(LIST.includes(k)){S.car=k;$('car').value=k;spawn();}}; API.car=()=>S.car; API.T=T;
+API.sys=()=>veh&&veh.sys; API.bay=on=>{const D=det(); D&&D.openBonnet(on);}; API.panel=sysPanel; API.detail=det; API.softHit=im=>{if(SB)softHit(im);}; API.S=S; API.bayO=bayO;
 API.begin=begin; API._veh=()=>veh; API._ride3=()=>ride3; API._soft=()=>SB&&{N:SB.N,B:SB.beams.length,M:SB.mem.length,skin:SB.skin?SB.skin.length:0,maxD:Math.max(...Array.from(SB.H).map((h,i)=>Math.abs(h-SB.X0[i])))}; API._place=(x,z,yaw)=>placeVehicle(veh,[x,0,z],yaw); API.cleanup=()=>{document.removeEventListener('visibilitychange',onVis); for(const it of [...others.keys()])removeOther(it); if(AU&&AU.ctx)AU.ctx.close().catch(()=>{}); if(R){R.ren.dispose();}};

@@ -30,6 +30,7 @@ function createVehicle(key,terrain,pos,yaw,opts){
   I:[0.14*ms*Math.pow((car.tf+car.tr)/2,2), 0.25*car.m*car.wb*car.wb, 0.2*car.m*car.wb*car.wb],
   p:[pos[0],0,pos[2]], v:[0,0,0], q:qyaw(yaw||0), w:[0,0,0], t:0, gear:1, shiftT:0, clutch:1, ctl:{thr:0,brk:0,steer:0,hand:0,clutch:0,up:0,dn:0},
   delta:0, abs:opts.abs!==false, tc:opts.tc!==false, tcF:1, lastUp:-9, auto:dt0.auto!==false||opts.auto, events:[], crash:null, rims:0, ax:0, ay:0, speed:0, slip:0, rolled:0, steerWeight:1, revT:0};
+ veh.sys=typeof createSystems==='function'&&!opts.nosys?createSystems(veh):null;   // engine bay parts (cars that have them)
  veh.hull=hullPoints(car,xs); veh.hull0=veh.hull.map(b=>b.slice()); veh.impacts=[];
  // set on the ground at static ride height
  const h=terrain.height(pos[0],pos[2]); veh.p[1]=h+car.h+0.02;
@@ -49,7 +50,8 @@ function vehicleStep(veh,dt){
  // ---- driver inputs: steering (speed-sensitive lock, rate-limited), gears ----
  const sp=vdot(veh.v,ex); veh.speed=sp;
  const lock=Math.min(0.6,Math.max(0.07,0.6/(1+sp*sp/350)));
- veh.delta+=Math.max(-2.2*dt,Math.min(2.2*dt,k.steer*lock-veh.delta));
+ const SY=veh.sys, sR=2.2*(SY?(0.3+0.7*SY.ps+0.35*(1-SY.ps)*Math.min(1,Math.abs(sp)/14))*SY.rackK:1);   // no steering assist: slow and heavy, worst when parking
+ veh.delta+=Math.max(-sR*dt,Math.min(sR*dt,k.steer*lock-veh.delta));
  // ---- solid axles and independent corners: wheel travel along the body's up axis ----
  for(let a=0;a<2;a++){const A=veh.axles[a]; if(A.solid)for(const c of [C[2*a],C[2*a+1]]){c.s=A.z-c.y*A.p;}}
  for(const c of C){c.u=c.u0+c.s;}
@@ -65,11 +67,11 @@ function vehicleStep(veh,dt){
  // automatic clutch: slips to launch, locks once the speeds match, opens below stall and during shifts
  const slipAllowed=Math.abs(wIn)<E.w*0.98||rpm<e.idle*1.4;
  let engage=veh.gear===0||veh.shiftT>0?0:Math.min(1,Math.max(0,(rpm-e.idle*1.02)/(e.idle*0.9)));
- if(!slipAllowed)engage=1; if(k.clutch)engage=0; veh.clutch=engage;
+ if(!slipAllowed&&(!SY||SY.on))engage=1; if(SY&&!SY.on)engage=0; if(k.clutch)engage=0; veh.clutch=engage;
  if(!veh.TcMax)veh.TcMax=Math.max(250,1.6*ENG_MAPS[E.key].tq.reduce((m,x)=>Math.max(m,x),0));
- const Teng=engineTorque(E,thr,dt), Tcmax=veh.TcMax*engage;
+ const Teng=SY?sysEngine(SY,E,thr,dt):engineTorque(E,thr,dt), Tcmax=veh.TcMax*engage*(SY?SY.grip:1);
  let Tc=ratio!==0?Math.max(-Tcmax,Math.min(Tcmax,150*(E.w-wIn))):0;
- E.w+=(Teng-Tc)/e.inertia*dt; if(E.w<e.idle*0.4*Math.PI/30)E.w=e.idle*0.4*Math.PI/30;
+ E.w+=(Teng-Tc)/e.inertia*dt; if(SY){if(E.w<0)E.w=0; veh.TcNow=Tc; veh.wIn=wIn;} else if(E.w<e.idle*0.4*Math.PI/30)E.w=e.idle*0.4*Math.PI/30;
  const Tdiff=Tc*ratio*0.92;
  for(const c of C){c.Td=0;c.Tb=0;}
  if(fs<1){C[2].Td=Tdiff*(1-fs)/2; C[3].Td=Tdiff*(1-fs)/2;} if(fs>0){C[0].Td+=Tdiff*fs/2; C[1].Td+=Tdiff*fs/2;}
@@ -79,10 +81,11 @@ function vehicleStep(veh,dt){
  if(dt0.diff!=='open'){const [i0,i1]=dA, lim=dt0.diff==='locked'?1e5:120+0.5*Math.abs(Tdiff), tq=Math.max(-lim,Math.min(lim,2500*(C[i0].w-C[i1].w)));C[i0].Td-=tq;C[i1].Td+=tq;}
  // brakes with ABS; handbrake locks the rears
  const B=k.brk*1.25*car.m*G*Re;
- C.forEach((c,i)=>{const bf=dt0.bias||0.64, share=(i<2?bf:1-bf)/2; if(veh.abs&&c.kd<-0.14&&Math.abs(sp)>2)c.abs=Math.max(0.2,c.abs-dt*8); else c.abs=Math.min(1,c.abs+dt*10); c.Tb=B*share*(veh.abs?c.abs:1);
+ C.forEach((c,i)=>{const bf=dt0.bias||0.64, share=(i<2?bf:1-bf)/2; if(veh.abs&&(!SY||SY.absOK)&&c.kd<-0.14&&Math.abs(sp)>2)c.abs=Math.max(0.2,c.abs-dt*8); else c.abs=Math.min(1,c.abs+dt*10); c.Tb=B*share*(veh.abs?c.abs:1); if(SY)c.Tb*=SY.bf[i<2?0:1]*(0.38+0.62*SY.vac);
   if(i>=2&&k.hand)c.Tb+=car.m*G*0.8*Re;});
  // gears: automatic or manual; brake held at a standstill selects reverse
- if(veh.shiftT<=0){const red=e.redline;
+ if(SY&&SY.limp&&veh.gear>0&&veh.gear!==3&&veh.shiftT<=0){veh.gear=3; veh.shiftT=dt0.shift;}   // gearbox wiring lost: hydraulics hold third
+ if(veh.shiftT<=0&&!(SY&&SY.limp&&veh.gear===3&&!(Math.abs(sp)<0.4&&k.brk>0.5))){const red=e.redline;
   if(veh.auto&&veh.gear>0){if(rpm>red*0.94&&veh.gear<dt0.gears.length&&k.thr>0.2){shift(veh,1);veh.lastUp=veh.t;} else if(veh.gear>1&&veh.t-veh.lastUp>1.5&&rpm<(k.thr>0.6?red*0.42:red*0.3))shift(veh,-1);}
   if(k.up){k.up=0;shift(veh,1);} if(k.dn){k.dn=0;shift(veh,-1);}
   if(veh.gear>=1&&Math.abs(sp)<0.4&&k.brk>0.5&&k.thr<0.05){veh.revT+=dt; if(veh.revT>0.6){veh.gear=-1;veh.revT=0;}}
@@ -205,7 +208,7 @@ function shift(veh,d){const n=veh.dt0.gears.length; if(veh.gear===-1){if(d>0){ve
 // put the vehicle back on its wheels at a place, settled at rest
 function placeVehicle(veh,pos,yaw){const T=veh.terrain, car=veh.car; veh.q=qyaw(yaw); veh.v=[0,0,0]; veh.w=[0,0,0];
  veh.p=[pos[0],T.height(pos[0],pos[2])+car.h+0.03,pos[2]]; veh.crash=null; veh.rolled=0; veh.gear=1; veh.delta=0;
- if(veh.hull0){veh.hull=veh.hull0.map(b=>b.slice()); veh.impacts=[]; veh.softReset=true;}   // recovering repairs the body
+ if(veh.hull0){veh.hull=veh.hull0.map(b=>b.slice()); veh.impacts=[]; veh.softReset=true;} if(veh.sys)sysReset(veh.sys);   // recovering repairs the body
  for(const c of veh.C){c.s=0;c.ud=0;c.Vw=0;c.w=0;c.kd=0;c.ad=0;c.dmg=0;c.toe=0;c.flat=false;c.kt=c.kt0;c.dRim=(car.sw||0.1)*0.85;c.dPrev=0;c.sh.T=30;c.sh.tubes.forEach(t=>{t.Q=0;t.y=0;t.yd=0;});}
  for(const A of veh.axles){A.z=0;A.Vz=0;A.p=0;A.wp=0;}
  for(const sh of veh.shocks){sh.pvC={...sh.pvC0};sh.pvR={...sh.pvR0};}

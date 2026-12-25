@@ -187,7 +187,7 @@ function makeCar3D(car,veh,opts){
  if(Dz.flare==='plastic')for(const xa of [xF,xR])for(const s of [-1,1]){const fl=new THREE.Mesh(new THREE.TorusGeometry(rA+0.02,Dz.flare==='plastic'?0.07:0.022,8,28,Math.PI*1.05),Dz.flare==='plastic'?trim:paint);
   fl.position.set(xa,wcY,s*(planW(fx(xa),xa)-0.02)); fl.rotation.z=-0.025; fl.scale.set(1,1,Dz.flare==='plastic'?2.2:1.2); body.add(fl);}
  // body panels are not drawn: only the structural frame (their mass stays in the vehicle model)
- body.visible=false; const frame=makeFrame(car,C); root.add(frame);
+ body.visible=false; const frame=makeFrame(car,C); root.add(frame); if(veh.sys)frame.cage=makeCage(car,C);
  // ---------- wheels: tyre section, tread, rim, brake ----------
  const tread=(()=>{const cv=document.createElement('canvas'); cv.width=256; cv.height=64; const x=cv.getContext('2d'); x.fillStyle='#1a1c1f'; x.fillRect(0,0,256,64); x.fillStyle='#0b0c0d';
   if(big){for(let k=0;k<16;k++){const xx=k*16; x.fillRect(xx+2,(k%2)*6+2,10,22); x.fillRect(xx+6,(k%2)*6+36,10,22);} }
@@ -250,7 +250,8 @@ function makeCar3D(car,veh,opts){
    k.wheel.position.copy(H); k.spinA-=dt*c.w; k.spin.rotation.z=k.spinA;
    const strut=g.type==='mp', U=strut?SL:SU, Lw=strut?SU:SL, d=U.clone().sub(Lw), len=d.length(), u=d.clone().divideScalar(len);
    orient(k.sBody,U.clone().addScaledVector(u,-k.bodyL),U); orient(k.sShaft,Lw,U.clone().addScaledVector(u,-0.02));
-   if(strut)orient(k.spring,SU.clone().addScaledVector(u,0.04),SU.clone().addScaledVector(u,0.04+len*0.45));   // strut: the spring hangs below the top mount, round the strut body else orient(k.spring,Lw.clone().addScaledVector(u,0.05),U.clone().addScaledVector(u,-0.05));
+   if(strut)orient(k.spring,SU.clone().addScaledVector(u,0.04),SU.clone().addScaledVector(u,0.04+len*0.45));   // strut: the spring hangs below the top mount, round the strut body
+   else orient(k.spring,Lw.clone().addScaledVector(u,0.05),U.clone().addScaledVector(u,-0.05));
    const side=V3(0,0,1).cross(u).normalize(); if(side.lengthSq()<1e-6)side.set(1,0,0); const side2=u.clone().cross(side).normalize();
    if(k.res){const off=side2.clone().multiplyScalar(-k.r*2.6), a0=U.clone().addScaledVector(u,-0.02).add(off); orient(k.res,a0.clone().addScaledVector(u,-(0.5*sh.S+0.08)),a0);}
    sh.tubes.forEach((t,j)=>{const m=k.tubes[j], off=side.clone().multiplyScalar(k.r*(1.45+0.42*j)).addScaledVector(side2,k.r*0.36*((j%2)?1:-1));
@@ -266,12 +267,13 @@ function makeCar3D(car,veh,opts){
  const applySee=()=>{if(!skinS.on)return; for(const o of frame.children)if(o!==skinS.sk)o.visible=skinS.see;
   for(const m of skinS.mats){const op=opts.ghost?opts.ghost:skinS.see?0.25:1; m.transparent=op<1; m.opacity=op; m.depthWrite=op>=1; m.needsUpdate=true;}};
  if(ckey&&THREE.GLTFLoader&&typeof fetch!=='undefined')carSkinIndex().then(ix=>ix&&ix[ckey]?new THREE.GLTFLoader().loadAsync('/models/cars/'+ckey+'.glb'):null).then(g=>{
-  if(!g||!g.scene||!g.scene.isObject3D)return; const sk=g.scene; sk.name='skin'; skinS.sk=sk;
+  if(!g||!g.scene||!g.scene.isObject3D)return; const sk=g.scene;
+  if(sk.children.some(o=>o.name==='eng_block')){sk.name='skin'; for(const o of frame.children)o.visible=false; frame.add(sk); if(frame.engine)frame.engine.group.visible=false; skinS.det=frame.detail=makeDetail(sk,car,veh,root,K,opts); return;} sk.name='skin'; skinS.sk=sk;
   const pc=new THREE.Color(car.paint||0xcfd3d6).convertSRGBToLinear(), seen=new Set();
   sk.traverse(o=>{if(!o.isMesh)return; o.castShadow=true; o.receiveShadow=true; for(const m of [].concat(o.material)){if(seen.has(m))continue; seen.add(m); m.__lin=1; m.side=THREE.DoubleSide;
    if(m.name==='paint'){m.color.copy(pc); m.metalness=0.15; m.roughness=0.5;} if(m.name==='glass'){m.roughness=0.08; m.metalness=0.5;} skinS.mats.push(m);}});   // low-poly look: matte paint; facet edges come from the GLB normals
   frame.add(sk); skinS.on=true; applySee();}).catch(()=>{});
- return {root,update,body,setSee:on=>{skinS.see=!!on; applySee();}};
+ return {root,update,body,detail:()=>skinS.det||null,setSee:on=>{skinS.see=!!on; if(skinS.det)skinS.det.setSee(on); else applySee();}};
 }
 let CAR_SKIN_IDX=null;
 function carSkinIndex(){if(!CAR_SKIN_IDX)CAR_SKIN_IDX=Promise.resolve().then(()=>fetch('/models/cars/index.json')).then(r=>r&&r.ok?r.json():{}).catch(()=>({})); return CAR_SKIN_IDX;}
