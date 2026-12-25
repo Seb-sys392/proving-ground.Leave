@@ -1,5 +1,5 @@
 // ===== Vehicle systems: every part in the engine bay as a working component that can break, and take others with it =====
-// Vehicles: Holden VY 3.8 V6 automatic and the Trophy Truck. Positions are in the body frame (x forward, y up, z right) and match the part names in
+// Vehicles: Holden VY 3.8 V6 automatic, Porsche 911 GT3 and the Trophy Truck. Positions are in the body frame (x forward, y up, z right) and match the part names in
 // public/models/cars/<key>.glb. The physics:
 //  - damage: the soft body gives a displacement field. A part takes damage from the strain across its own size, from being squeezed
 //    against the part behind it (a gap closes: radiator into fans into engine), and hoses and cables from being stretched. Damage only grows.
@@ -67,6 +67,66 @@ const SYSDEF={vy:{
  stacks:[['condenser','radiator','fan_L','ENGINE'],['condenser','radiator','fan_R','ENGINE'],['headlamp_L','airbox','battery'],['headlamp_R','overflow','abs']],
  engine:{front:1.72,mounts:[[1.40,-0.21,0.215],[1.40,-0.21,-0.215],[0.70,-0.27,0]],fire:1.16,wall:1.03},
  coil:[0,1,2,0,1,2]},   // waste spark: cylinders 1–4, 2–5 and 3–6 share a coil
+ // Porsche 911 GT3: 4.0 L flat-six behind the rear axle, dry sump, seven-speed twin-clutch gearbox. The radiator and the fuel are in the nose, so
+ // coolant runs the length of the car inside the sills. The oil and gearbox coolers give their heat to the coolant. Steering assist is electric.
+ gt3:{K:{Vd:3.996e-3,stroke:0.0815,cyl:6,order:[0,5,1,3,2,4],mRef:0.35,VE:1.0,qw:0.20,cool:22,oil:10,atf:6,fuel:90,UA:5200,Afr:0.30,ram:0.24,fanV:4.2,pumpF:5.0,hA:4600,mass:70e3,altA:175,pumpQ:0.018,pumps:['fuel_pump_1','fuel_pump_2'],bats:['battery'],Ah:60,start:190,stall:330,dry:1,dryGear:1,coils:['coils_L','coils_R'],bank:[0,0,0,1,1,1],noVac:1,eps:1,hx:1,obd:1,atfC:'cooler_atf',oilC:'cooler_oil',master:['master_1','master_2'],pipes:['brake_line_F','brake_line_R'],lamps:['headlamp_L','headlamp_R'],smoke:[-2.05,-0.12,0],steam:[1.95,0.18,0],steamR:[-1.65,0.30,0],fire:[-1.5,0.15,0]},
+ parts:{
+  rails_F:{n:'Front crash structure',p:[2.0,-0.13,0],h:[0.05,0.05,0.45],tol:[0.05,0.25],s:'structure'},
+  radiator:{n:'Radiator (in the nose)',p:[2.07,-0.10,0],h:[0.20,0.13,0.30],tol:[0.02,0.13],s:'cooling'},
+  fan_L:{n:'Radiator fan (left)',p:[2.02,-0.05,-0.142],h:[0.10,0.07,0.12],tol:[0.025,0.10],s:'cooling'},
+  fan_R:{n:'Radiator fan (right)',p:[2.02,-0.05,0.142],h:[0.10,0.07,0.12],tol:[0.025,0.10],s:'cooling'},
+  overflow:{n:'Coolant bottle',p:[-1.725,0.10,-0.455],h:[0.07,0.08,0.05],tol:[0.03,0.12],s:'cooling'},
+  steer_rack:{n:'Steering rack and motor',p:[1.70,-0.21,0],h:[0.04,0.05,0.30],tol:[0.05,0.20],s:'steering',note:'The assist motor is on the rack. There is no belt-driven pump.'},
+  abs:{n:'ABS unit',p:[1.79,0.01,-0.40],h:[0.06,0.05,0.05],tol:[0.03,0.11],g:24,s:'brakes'},
+  master_1:{n:'Front brake cylinder',p:[1.235,0.05,-0.335],h:[0.07,0.05,0.03],tol:[0.03,0.11],s:'brakes'},
+  master_2:{n:'Rear brake cylinder',p:[1.235,0.05,-0.265],h:[0.07,0.05,0.03],tol:[0.03,0.11],s:'brakes'},
+  fuel_cell:{n:'Fuel cell',p:[1.49,-0.12,0],h:[0.17,0.18,0.36],tol:[0.12,0.36],s:'fuel',note:'A bladder in a strong box between the front wheels. It bends a lot before it leaks.'},
+  fuel_pump_1:{n:'Fuel pump 1',p:[1.47,0.095,-0.21],h:[0.03,0.03,0.03],tol:[0.04,0.14],s:'fuel'},
+  fuel_pump_2:{n:'Fuel pump 2',p:[1.47,0.095,-0.10],h:[0.03,0.03,0.03],tol:[0.04,0.14],s:'fuel'},
+  fuel_filter:{n:'Fuel filter',p:[1.40,0.10,0.05],h:[0.07,0.03,0.03],tol:[0.04,0.14],s:'fuel'},
+  battery:{n:'Battery',p:[0.62,-0.17,0.30],h:[0.09,0.08,0.07],tol:[0.03,0.12],g:26,s:'electrical',note:'On the floor on the passenger side.'},
+  fusebox:{n:'Power control unit',p:[0.62,-0.245,0.47],h:[0.08,0.03,0.06],tol:[0.03,0.12],g:28,s:'electrical'},
+  pcm:{n:'Engine computer (ECU)',p:[0.43,-0.245,0.47],h:[0.08,0.03,0.06],tol:[0.03,0.12],g:28,s:'electrical'},
+  headlamp_L:{n:'Headlamp (left)',p:[1.98,0.20,-0.70],h:[0.14,0.10,0.11],tol:[0.02,0.08],g:14,s:'electrical'},
+  headlamp_R:{n:'Headlamp (right)',p:[1.98,0.20,0.70],h:[0.14,0.10,0.11],tol:[0.02,0.08],g:14,s:'electrical'},
+  rails_R:{n:'Rear crash beam',p:[-1.852,-0.005,0],h:[0.025,0.05,0.45],tol:[0.05,0.25],s:'structure'},
+  oil_tank:{n:'Dry sump oil tank',p:[-1.735,0.085,0.455],h:[0.07,0.14,0.07],tol:[0.04,0.15],s:'engine'},
+  exhaust_L:{n:'Exhaust (left)',p:[-1.60,-0.126,-0.48],h:[0.20,0.06,0.07],tol:[0.05,0.22],s:'exhaust'},
+  exhaust_R:{n:'Exhaust (right)',p:[-1.60,-0.126,0.48],h:[0.20,0.06,0.07],tol:[0.05,0.22],s:'exhaust'},
+  sens_o2:{n:'Oxygen sensors',p:[-1.40,-0.07,0.495],h:[0.02,0.02,0.02],tol:[0.05,0.14],s:'exhaust'},
+  propshaft:{n:'Drive shafts',p:[-0.96,-0.082,0],h:[0.04,0.04,0.60],tol:[0.09,0.26],s:'gearbox'},
+  // on the engine: the belt drive is the rearmost thing on the car, so a hit from behind reaches it first
+  belt:{n:'Drive belt',p:[-1.752,0.0,0],h:[0.015,0.14,0.24],eng:1,front:[0.04,0.16],s:'engine'},
+  water_pump:{n:'Water pump',p:[-1.712,0.03,-0.20],h:[0.04,0.06,0.06],eng:1,front:[0.08,0.28],s:'cooling'},
+  alternator:{n:'Alternator',p:[-1.672,0.12,0.175],h:[0.06,0.06,0.06],eng:1,front:[0.09,0.30],s:'electrical'},
+  sens_ect:{n:'Coolant temperature sensor',p:[-1.61,0.14,-0.175],h:[0.02,0.02,0.02],eng:1,front:[0.22,0.45],top:[0.18,0.32],s:'cooling'},
+  sens_crank:{n:'Crank sensor',p:[-1.275,0.055,0.07],h:[0.02,0.02,0.02],eng:1,front:[0.5,0.8],s:'electrical'},
+  airbox:{n:'Air box and filter',p:[-1.475,0.315,0],h:[0.16,0.04,0.22],eng:1,front:[0.26,0.58],top:[0.02,0.14],s:'intake'},
+  throttle:{n:'Six throttle bodies',p:[-1.49,0.08,0],h:[0.15,0.03,0.25],eng:1,front:[0.36,0.68],top:[0.16,0.30],s:'intake'},
+  eng_intake:{n:'Intake plenums',p:[-1.49,0.215,0],h:[0.18,0.05,0.19],eng:1,front:[0.30,0.62],top:[0.09,0.24],s:'intake'},
+  fuel_rail:{n:'Fuel rails and injectors',p:[-1.49,0.068,0],h:[0.17,0.02,0.32],eng:1,front:[0.34,0.64],top:[0.18,0.32],s:'fuel'},
+  coils_L:{n:'Ignition coils (left)',p:[-1.508,-0.07,-0.375],h:[0.14,0.03,0.03],eng:1,front:[0.30,0.62],side:[-1,0.10,0.24],s:'ignition'},
+  coils_R:{n:'Ignition coils (right)',p:[-1.47,-0.07,0.375],h:[0.14,0.03,0.03],eng:1,front:[0.30,0.62],side:[1,0.10,0.24],s:'ignition'},
+  cooler_oil:{n:'Oil cooler (oil to coolant)',p:[-1.36,0.09,0],h:[0.06,0.03,0.10],eng:1,front:[0.42,0.7],top:[0.2,0.34],s:'engine'},
+  dry_pump:{n:'Oil pumps',p:[-1.36,-0.175,0.125],h:[0.06,0.03,0.04],eng:1,front:[0.42,0.7],under:[0.10,0.24],s:'engine'},
+  sump:{n:'Dry sump pan',p:[-1.49,-0.205,0],h:[0.20,0.03,0.10],eng:1,under:[0.06,0.20],front:[0.42,0.7],s:'engine'},
+  gearbox:{n:'Twin-clutch gearbox',p:[-0.90,-0.08,0],h:[0.25,0.12,0.12],tol:[0.08,0.28],s:'gearbox'},
+  cooler_atf:{n:'Gearbox oil cooler',p:[-0.78,-0.05,0.18],h:[0.07,0.05,0.03],tol:[0.06,0.20],s:'gearbox'}},
+ lines:{
+  hose_upper:{n:'Coolant pipe to radiator (right sill)',a:'engine',b:'radiator',pa:[-1.60,0.09,-0.17],pb:[1.935,-0.15,0.305],via:[[0.6,-0.262,0.655],[0,-0.262,0.655],[-0.62,-0.27,0.38]],sl:[0.09,0.24],s:'cooling'},
+  hose_lower:{n:'Coolant pipe to engine (left sill)',a:'engine',b:'radiator',pa:[-1.62,-0.045,-0.26],pb:[1.935,-0.15,-0.305],via:[[0.6,-0.262,-0.655],[0,-0.262,-0.655],[-0.62,-0.27,-0.38]],sl:[0.09,0.24],s:'cooling'},
+  hose_heat_in:{n:'Coolant bottle hose',a:'overflow',b:'engine',pa:[-1.70,0.03,-0.44],pb:[-1.66,0.02,-0.26],sl:[0.05,0.15],s:'cooling'},
+  lines_tank:{n:'Oil tank lines',a:'engine',b:'oil_tank',pa:[-1.44,-0.18,0.16],pb:[-1.735,-0.06,0.44],sl:[0.08,0.22],s:'engine'},
+  fuel_line:{n:'Fuel line',a:'fuel_filter',b:'engine',pa:[1.32,0.10,0.05],pb:[-1.32,0.068,-0.31],sl:[0.12,0.30],s:'fuel'},
+  cable_pos:{n:'Battery cable',a:'battery',b:'engine',pa:[0.57,-0.08,0.27],pb:[-1.16,0.06,-0.20],sl:[0.12,0.30],s:'electrical'},
+  loom_eng:{n:'Engine wiring loom',a:'pcm',b:'engine',pa:[0.35,-0.24,0.47],pb:[-1.64,0.13,0.05],sl:[0.12,0.30],s:'electrical'},
+  loom_front:{n:'Front wiring loom',a:'fusebox',b:'radiator',pa:[0.70,-0.24,0.47],pb:[1.98,0.01,0.22],via:[[1.75,0.10,0.47]],sl:[0.12,0.30],s:'electrical'},
+  brake_line_F:{n:'Front brake pipes',a:'abs',b:'body',pa:[1.80,0.035,-0.40],pb:[1.52,-0.04,-0.66],via:[[1.52,-0.04,0.66]],sl:[0.10,0.26],s:'brakes'},
+  brake_line_R:{n:'Rear brake pipes',a:'abs',b:'body',pa:[1.78,0.035,-0.38],pb:[-0.93,-0.04,-0.66],sl:[0.12,0.30],s:'brakes'}},
+ stacks:[['radiator','fan_L','fuel_cell'],['radiator','fan_R','fuel_cell']],
+ rstacks:[['rails_R','ENGINE']],
+ engine:{front:-1.27,back:-1.766,mounts:[[-1.72,-0.13,0.27],[-1.72,-0.13,-0.27],[-0.75,-0.18,0]],fire:-1.27,wall:-1.40,top:[-1.5,0.42],bot:[-1.5,-0.27],side:[-1.5,-0.05,0.75]},
+ coil:[0,1,2,0,1,2]},
  // Trophy Truck: 7.0 L methanol V8, dry sump, main radiator and fans behind the cab, oil and gearbox coolers in the nose. A race truck
  // carries spares: two batteries and two fuel pumps, so one can fail. The gearbox is mechanical: no computer, no limp mode.
  tt:{K:{Vd:7.0e-3,stroke:0.1016,cyl:8,order:[0,7,3,2,5,4,6,1],mRef:0.48,VE:1.0,afr:6.45,LHV:19.9e6,rho:0.79,qw:0.135,cool:24,oil:15,atf:16,fuel:200,UA:6200,Afr:0.42,aw:1,ram:0.16,fanV:4.4,pumpF:5.5,hA:4200,mass:105e3,altA:180,pumpQ:0.075,pumps:['fuel_pump_1','fuel_pump_2'],bats:['battery','battery2'],Ah:140,start:320,stall:420,dry:1,coils:['coils_L','coils_R'],noVac:1,noLimp:1,noABS:1,obd:0,atfC:'cooler_atf',oilC:'cooler_oil',master:['master_1','master_2'],pipes:['brake_line_F','brake_line_R'],lamps:['lights_bar','lights_roof'],smoke:[-0.569,-0.224,0.8],steam:[-0.517,0.936,0],fire:[1.034,0.401,0],closed:0.5,Tidle:0.45},
@@ -143,15 +203,17 @@ function sysDamage(S,disp){const D=S.D, P=S.P, E=D.engine, L=v=>Math.hypot(v[0],
   for(let a=0;a<3;a++)for(const s of [-1,1]){const q=c.p.slice(); q[a]+=s*c.h[a]; const v=disp(...q); m=Math.max(m,Math.hypot(v[0]-u[0],v[1]-u[1],v[2]-u[2]));}
   c.st=m; c.sq=0;}
  // stacks: a closed gap crushes both neighbours (and the engine takes a third of what reaches it)
- let push=0; for(const st of D.stacks){for(let i=0;i<st.length-1;i++){const a=P[st[i]], eng=st[i+1]==='ENGINE', b=eng?null:P[st[i+1]], xb=eng?E.front+EU[0]:b.p[0]+b.h[0]+b.u[0], still=Math.max(0,(eng?E.front:b.p[0]+b.h[0])-(a.p[0]-a.h[0])), ov=xb-(a.p[0]-a.h[0]+a.u[0])-still;
-   if(ov<=0)continue; if(eng){push=Math.max(push,ov); a.sq=Math.max(a.sq,ov*0.7); a.u=[a.u[0]+ov*0.7,a.u[1],a.u[2]];} else{a.sq=Math.max(a.sq,ov*0.5); b.sq=Math.max(b.sq,ov*0.5); b.u=[b.u[0]-ov*0.5,b.u[1],b.u[2]]; a.u=[a.u[0]+ov*0.5,a.u[1],a.u[2]];}}}
- S.engU=[Math.min(EU[0],0)-push*0.3+Math.max(EU[0],0),EU[1],EU[2]]; S.fpush=Math.max(S.fpush||0,push); const eu=S.engU;
+ // The same rule works from the back for a rear engine: sg = -1 mirrors x.
+ const pushes=[0,0]; [[D.stacks,1],[D.rstacks||[],-1]].forEach(([list,sg],e)=>{for(const st of list){for(let i=0;i<st.length-1;i++){const a=P[st[i]], eng=st[i+1]==='ENGINE', b=eng?null:P[st[i+1]], ef=sg>0?E.front:-E.back, xb=eng?ef+sg*EU[0]:sg*b.p[0]+b.h[0]+sg*b.u[0], still=Math.max(0,(eng?ef:sg*b.p[0]+b.h[0])-(sg*a.p[0]-a.h[0])), ov=xb-(sg*a.p[0]-a.h[0]+sg*a.u[0])-still;
+   if(ov<=0)continue; if(eng){pushes[e]=Math.max(pushes[e],ov); a.sq=Math.max(a.sq,ov*0.7); a.u=[a.u[0]+sg*ov*0.7,a.u[1],a.u[2]];} else{a.sq=Math.max(a.sq,ov*0.5); b.sq=Math.max(b.sq,ov*0.5); b.u=[b.u[0]-sg*ov*0.5,b.u[1],b.u[2]]; a.u=[a.u[0]+sg*ov*0.5,a.u[1],a.u[2]];}}}});
+ const push=pushes[0]+pushes[1];
+ S.engU=[EU[0]-(pushes[0]-pushes[1])*0.3,EU[1],EU[2]]; S.fpush=Math.max(S.fpush||0,push); const eu=S.engU, sideU=E.side?[-1,1].map(q=>Math.max(0,-q*(disp(E.side[0],E.side[1],q*E.side[2])[2]-eu[2]))):null;
  const wall=(E.wall+disp(E.wall,0.05,0)[0])-(E.fire+eu[0]); const topU=disp(...(E.top||[1.4,0.40]),0), top=Math.max(0,-(topU[1]-eu[1])-0.10), und=disp(...(E.bot||[1.385,-0.33]),0), under=Math.max(0,und[1]-eu[1]);
- for(const k in P){const c=P[k]; if(c.line)continue; let x=0; if(c.eng){c.u=eu; if(c.front)x=Math.max(x,sat(push,c.front[0],c.front[1])); if(c.top)x=Math.max(x,sat(top,c.top[0],c.top[1])); if(c.under)x=Math.max(x,sat(under,c.under[0],c.under[1]));}
+ for(const k in P){const c=P[k]; if(c.line)continue; let x=0; if(c.eng){c.u=eu; if(c.front)x=Math.max(x,sat(push,c.front[0],c.front[1])); if(c.top)x=Math.max(x,sat(top,c.top[0],c.top[1])); if(c.under)x=Math.max(x,sat(under,c.under[0],c.under[1])); if(c.side&&sideU)x=Math.max(x,sat(sideU[c.side[0]>0?1:0],c.side[1],c.side[2]));}
   else{x=sat(Math.max(c.st,c.sq),c.tol[0],c.tol[1]);} grow(c,x);}
  if(wall>0.02&&P.coil_pack)grow(P.coil_pack,sat(wall,0.02,0.15));
  for(const k in P){const c=P[k]; if(!c.line)continue; const U=(n,p)=>n==='engine'?eu:n==='body'?disp(...p):P[n].u, a=U(c.a,c.pa), b=U(c.b,c.pb), v0=[c.pb[0]-c.pa[0],c.pb[1]-c.pa[1],c.pb[2]-c.pa[2]], v=[v0[0]+b[0]-a[0],v0[1]+b[1]-a[1],v0[2]+b[2]-a[2]], mid=[(c.pa[0]+c.pb[0])/2,(c.pa[1]+c.pb[1])/2,(c.pa[2]+c.pb[2])/2], um=disp(...mid);
-  const stretch=Math.max(0,L(v)-L(v0)), shear=Math.hypot(um[0]-(a[0]+b[0])/2,um[1]-(a[1]+b[1])/2,um[2]-(a[2]+b[2])/2)*0.35, move=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])*0.35; c.ua=a; c.ub=b; grow(c,sat(Math.max(stretch,shear,move),c.sl[0],c.sl[1]));}}
+  const stretch=Math.max(0,L(v)-L(v0)), shear=Math.hypot(um[0]-(a[0]+b[0])/2,um[1]-(a[1]+b[1])/2,um[2]-(a[2]+b[2])/2)*0.35, move=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])*0.35; let via=0; if(c.via)for(const q of c.via)via=Math.max(via,L(disp(...q))); c.ua=a; c.ub=b; grow(c,sat(Math.max(stretch,shear,move,via),c.sl[0],c.sl[1]));}}
 // the jolt itself: brittle parts have an impact speed they survive
 function sysShock(S,v){for(const k in S.P){const c=S.P[k]; if(c.g&&v>c.g){const x=Math.min(1,(v-c.g)/14); if(x>c.d){c.d=x; S.dirty=1;}}}}
 function sysFault(S,k,x){const c=S.P[k]; if(c){c.d=Math.max(0,Math.min(1,x)); S.dirty=1;}}
@@ -187,7 +249,7 @@ function sysTick(S,dt){const v=S.veh, P=S.P, E=v.E, e=E.e, K=S.K, d=k=>P[k]?P[k]
  S.lam=run?tgt/Math.max(0.05,base*(1+S.trim+S.lt)):tgt; S.tgt=tgt;
  // ---- spark: one strength for each cylinder ----
  const crankS=d('sens_crank')<0.5&&loom>0.12, spk=sat(S.V,7.5,10.5), coil=d('coil_pack'); let sum=0; S.lean=S.lam>1.35;
- for(let i=0;i<K.cyl;i++){let c=spk*(K.coils?(d(K.coils[i%2])>0.25+0.2*(i>>1)?0:1):coil>0.25+0.25*S.D.coil[i]?0:1)*(loom<0.6&&i%2===1?0:1)*(loom<0.3?0:1); if(S.gasket>0.05&&(i===2||i===3))c*=1-S.gasket; S.cyl[i]=c; sum+=c;}
+ for(let i=0;i<K.cyl;i++){let c=spk*(K.coils?((K.bank?d(K.coils[K.bank[i]])>0.25+0.25*(i%3):d(K.coils[i%2])>0.25+0.2*(i>>1))?0:1):coil>0.25+0.25*S.D.coil[i]?0:1)*(loom<0.6&&i%2===1?0:1)*(loom<0.3?0:1); if(S.gasket>0.05&&(i===2||i===3))c*=1-S.gasket; S.cyl[i]=c; sum+=c;}
  const drive=S.ecu&&crankS&&!S.seized&&S.ign; const lt=lamTq(S.lam)/lamTq(tgt); S.mis=run&&drive?K.cyl-sum+(lt<0.35?2:0):0;
  // ---- heat, coolant, boiling ----
  S.fuelRate=run&&drive&&!E.cut&&!E.dfco&&lt>0?mA/K.afr/S.lam:0; const Qf=S.fuelRate*K.LHV*Math.min(1,S.lam), Qc=Qf*(K.qw+0.07*Math.exp(-rpm/1800))*(S.lam>1.05?1.12:1)+(run?900:0);
@@ -195,7 +257,8 @@ function sysTick(S,dt){const v=S.veh, P=S.P, E=v.E, e=E.e, K=S.K, d=k=>P[k]?P[k]
  const stat=sat(S.Tw,362,373), hAw=(run?700+K.hA*Math.sqrt(Math.min(1,flow/K.pumpF)):260)*sat(lv,0.05,0.75), Qmw=hAw*(S.Tm-S.Tw);
  const block=1-0.8*sat(d('radiator'),0.1,1), fanF=S.fanCmd?((fN[0]?1:0)+(fN[1]?1:0))/2*sat(S.V,7,13):0; S.fanSpin=[fN[0]&&S.fanCmd?fanF||0.5:0,fN[1]&&S.fanCmd?fanF||0.5:0];
  const va=Math.max(sp*K.ram*(1-0.5*sat(d('condenser'),0.2,1)),K.fanV*fanF,0.10), mdA=1.16*va*K.Afr*block, wR=flow*stat, Cmin=Math.max(1,Math.min(mdA*1006,wR*3600+1)), Cmax=Math.max(mdA*1006,wR*3600+1), NTU=K.UA*Math.pow(va/3,0.55)*block/Cmin, Cr=Cmin/Cmax, eps=1-Math.exp((Math.pow(NTU,0.22)/Cr)*(Math.exp(-Cr*Math.pow(NTU,0.78))-1)), Qr=wR>0.002?eps*Cmin*(S.Tw-amb)*sat(lv,0.15,0.6):0, Qair=(9+2.2*Math.sqrt(sp))*(S.Tm-amb)*1.1;
- const mc=Math.max(0.4,S.cool)*1.05*3500; let Tw=S.Tw+(Qmw-Qr)*dt/mc; S.Tm+=(Qc-Qmw-Qair-(S.To<S.Tm?70*(S.Tm-S.To):0))*dt/K.mass; S.To+=((S.To<S.Tm?70*(S.Tm-S.To):0)+(run?0.25*Tfr(rpm,K)*E.w:0)-(16+1.6*sp)*(S.To-amb)*0.55*(K.oilC?6.5-6.2*sat(Math.max(d(K.oilC),d('lines_oil')),0.1,0.7):1))*dt/(9500+1900*S.oil);
+ const mc=Math.max(0.4,S.cool)*1.05*3500; let Tw=S.Tw+(Qmw-Qr)*dt/mc; S.Tm+=(Qc-Qmw-Qair-(S.To<S.Tm?70*(S.Tm-S.To):0))*dt/K.mass; S.To+=((S.To<S.Tm?70*(S.Tm-S.To):0)+(run?0.25*Tfr(rpm,K)*E.w:0)-(16+1.6*sp)*(S.To-amb)*0.55*(K.oilC&&!K.hx?6.5-6.2*sat(Math.max(d(K.oilC),d('lines_oil')),0.1,0.7):1))*dt/(9500+1900*S.oil);
+ if(K.hx&&run){const q=(S.To-Tw)*1500*Math.min(1,flow/K.pumpF*1.5)*(1-sat(Math.max(d(K.oilC),d('lines_tank')*0.6),0.1,0.7))*sat(lv,0.1,0.6); S.To-=q*dt/(9500+1900*S.oil); Tw+=q*dt/mc;}   // oil to coolant
  // leaks: orifice flow under system pressure; a holed system also loses its pressure, so it boils sooner
  const hole=sat(d('radiator'),0.06,0.9)*70+sat(d('hose_upper'),0.3,1)*300+sat(d('hose_lower'),0.3,1)*300+sat(d('hose_heat_in'),0.35,1)*90+sat(d('water_pump'),0.35,1)*120+sat(d('overflow'),0.3,1)*3+S.gasket*3;   // mm²
  const pT=S.cool>0.3?Math.max(0,Math.min(1.1,(Tw-330)/42))/(1+hole/14):0; S.press+=(pT-S.press)*Math.min(1,dt*1.5); const head=sat(lv,0,0.12), qL=0.62*hole*1e-6*Math.sqrt(2*1040*(S.press*1e5+1500*head+(pump*2.5e4)*(hole>0?1:0)))*head; S.cool=Math.max(0,S.cool-qL*dt); S.leakQ=qL;
@@ -207,16 +270,16 @@ function sysTick(S,dt){const v=S.veh, P=S.P, E=v.E, e=E.e, K=S.K, d=k=>P[k]?P[k]
  S.hotE=ectOK&&ect>112; if(S.Tm>428)S.gasket=Math.min(1,S.gasket+dt*(S.Tm-428)*0.0011); if(S.gasket>0)S.cool=Math.max(0,S.cool-S.gasket*0.02*dt*(run?1:0));
  S.smoke+=(((run?S.gasket*0.8:0)+(S.lam<0.75&&run?0.3:0)+S.wear*0.4*(run?1:0))-S.smoke)*Math.min(1,dt*2);
  // ---- oil ----
- const visc=Math.exp(-(S.To-366)*0.022), oilL=sat(d('sump'),0.08,1)*0.9+(K.oilC?sat(d(K.oilC),0.2,1)*0.8+sat(d('lines_oil'),0.35,1)*1.2+sat(d('lines_tank'),0.35,1)*1.2+sat(d('oil_tank'),0.3,1)*1.0:0), dryK=K.dry?(beltOn&&d('dry_pump')<0.9?1-sat(d('dry_pump'),0.4,0.9):0):1; S.oil=Math.max(0,S.oil-oilL*dt*(run?0.35:0.15)); const oa=dryK*sat(S.oil,0.15*K.oil,0.51*K.oil)*(1-(K.dry?0:0.3)*Math.min(1,Math.abs(v.ay||0)/12)*sat(3.6-S.oil,0,1.5)); S.pOil+=((run?Math.min(420,(60+0.165*rpm)*Math.pow(visc,0.45)*(1-0.5*S.wear))*oa:0)-S.pOil)*Math.min(1,dt*3);
+ const visc=Math.exp(-(S.To-366)*0.022), oilL=sat(d('sump'),0.08,1)*0.9+(K.oilC?sat(d(K.oilC),0.2,1)*0.8+sat(d('lines_oil'),0.35,1)*1.2+sat(d('lines_tank'),0.35,1)*1.2+sat(d('oil_tank'),0.3,1)*1.0:0), dryK=K.dry?((beltOn||K.dryGear)&&d('dry_pump')<0.9?1-sat(d('dry_pump'),0.4,0.9):0):1; S.oil=Math.max(0,S.oil-oilL*dt*(run?0.35:0.15)); const oa=dryK*sat(S.oil,0.15*K.oil,0.51*K.oil)*(1-(K.dry?0:0.3)*Math.min(1,Math.abs(v.ay||0)/12)*sat(3.6-S.oil,0,1.5)); S.pOil+=((run?Math.min(420,(60+0.165*rpm)*Math.pow(visc,0.45)*(1-0.5*S.wear))*oa:0)-S.pOil)*Math.min(1,dt*3);
  if(run){const req=35+0.035*rpm; if(S.pOil<req)S.wear=Math.min(1,S.wear+dt*(1-S.pOil/req)*rpm/3000*0.045); if(S.Tm>455)S.wear=Math.min(1,S.wear+dt*(S.Tm-455)*0.0011);} if(S.wear>=1&&!S.seized){S.seized=true; S.log.push({t:S.t,k:'engine',m:'The engine seized'}); v.events.push({t:v.t,k:'crash',c:-1,a:1.2});}
  // ---- gearbox: its fluid cooler is inside the radiator end tank ----
- const al=(K.atfC?sat(d(K.atfC),0.2,1)*0.10+sat(d('lines_atf'),0.35,1)*0.16:sat(d('radiator'),0.45,1)*0.045)+sat(d('gearbox'),0.2,1)*0.25; S.atf=Math.max(0,S.atf-al*dt); const slipP=Math.abs(v.TcNow||0)*Math.max(0,E.w-Math.abs(v.wIn||0)); S.Tatf+=((slipP*0.8+(K.atfC?4000:400))-(6+sp*0.6+(K.atfC?(15+2.5*sp)*(1-sat(Math.max(d(K.atfC),d('lines_atf')),0.1,0.7)):wR>0.05?45*block:0))*(S.Tatf-(K.atfC?amb:Math.max(amb,wR>0.05?S.Tw-20:amb))))*dt/24e3; S.grip=(d('propshaft')>0.85?0:1)*sat(S.atf,0.22*K.atf,0.67*K.atf)*(1-0.5*sat(S.Tatf,420,460));
+ const al=(K.atfC?sat(d(K.atfC),0.2,1)*0.10+sat(d('lines_atf'),0.35,1)*0.16:sat(d('radiator'),0.45,1)*0.045)+sat(d('gearbox'),0.2,1)*0.25; S.atf=Math.max(0,S.atf-al*dt); const slipP=Math.abs(v.TcNow||0)*Math.max(0,E.w-Math.abs(v.wIn||0)); S.Tatf+=((slipP*0.8+(K.atfC?K.hx?1500:4000:400))-(6+sp*0.6+(K.atfC&&!K.hx?(15+2.5*sp)*(1-sat(Math.max(d(K.atfC),d('lines_atf')),0.1,0.7)):wR>0.05?45*(K.hx?4*(1-sat(d(K.atfC),0.1,0.7)):block):0))*(S.Tatf-(K.atfC&&!K.hx?amb:Math.max(amb,wR>0.05?S.Tw-20:amb))))*dt/24e3; S.grip=(d('propshaft')>0.85?0:1)*sat(S.atf,0.22*K.atf,0.67*K.atf)*(1-0.5*sat(S.Tatf,420,460));
  S.limp=!K.noLimp&&S.ecu&&loom<0.75;
  // ---- brakes and steering ----
  // booster: a check valve keeps the vacuum; the engine refills it; each press of the pedal uses some; a split hose or diaphragm empties it
  const vt=run?sat(1.013-pman,0.1,0.45):0, vbad=d('booster')>0.7||d('hose_vac')>0.6; if(vbad)S.vac=Math.max(0,S.vac-dt*1.2); else{if(vt>S.vac)S.vac=Math.min(vt,S.vac+dt*1.5); if(!run&&v.ctl.brk>0.1&&!S.bk)S.vac=Math.max(0,S.vac-0.28);}
  if(K.noVac)S.vac=1; S.bk=v.ctl.brk>0.1; const bl=sat(d(K.pipes[0]),0.4,1)+sat(d(K.master[0]),0.4,1); if(K.master[1]){const b2=sat(d(K.pipes[1]),0.4,1)+sat(d(K.master[1]),0.4,1); if(b2>0&&v.ctl.brk>0.05)S.bf[1]=Math.max(0,S.bf[1]-b2*dt*0.35);} if(bl>0&&v.ctl.brk>0.05)S.bf[0]=Math.max(0,S.bf[0]-bl*dt*0.35); if(d('master_cyl')>0.75||d('abs')>0.85)if(v.ctl.brk>0.05)S.bf[1]=Math.max(0,S.bf[1]-dt*0.25);
- S.absOK=K.noABS||S.ecu&&d('abs')<0.35&&main>0.3&&S.V>9.5; if(d('hose_ps')>0.4||d('ps_res')>0.4)S.psf=Math.max(0,S.psf-dt*0.12*(run?1:0.2)); S.ps=beltOn&&run&&d('ps_pump')<0.6?S.psf:0; S.rackK=1-0.6*sat(d('steer_rack'),0.2,1);
+ S.absOK=K.noABS||S.ecu&&d('abs')<0.35&&main>0.3&&S.V>9.5; if(d('hose_ps')>0.4||d('ps_res')>0.4)S.psf=Math.max(0,S.psf-dt*0.12*(run?1:0.2)); S.ps=K.eps?(S.V>10&&main>0.05&&d('steer_rack')<0.5?1:0):beltOn&&run&&d('ps_pump')<0.6?S.psf:0; S.rackK=1-0.6*sat(d('steer_rack'),0.2,1);
  // ---- fire: a fuel leak in the bay against hot exhaust ----
  S.vap+=((S.fuelLeak>0.002?Math.min(1,S.fuelLeak*40):0)-S.vap)*Math.min(1,dt*0.4); if(S.vap>0.25&&(S.Tm>375||run)&&!S.fire){S.fireT+=dt*S.vap; if(S.fireT>18){S.fire=0.05; S.log.push({t:S.t,k:'fuel_rail',m:'Fuel reached the hot exhaust: engine fire'});}} if(S.fire){S.fire=Math.min(1,S.fire+dt*(S.fuelLeak>0.001?0.06:-0.03)); if(S.fire<=0)S.fire=0; else for(const k of ['hose_vac','loom_eng','hose_upper','hose_heat_in','intake_duct','lines_oil','coils_L','coils_R','fuel_line'])if(P[k]&&P[k].d<1){P[k].d=Math.min(1,P[k].d+dt*S.fire*0.05); S.dirty=1;}}
  // ---- totals for the engine torque ----

@@ -33,9 +33,17 @@ The returned API adds remote and ghost cars (`addOther`, `pushState`, `removeOth
 `tools/car_skin.py` builds car skins by slicing reference models into sections and lofting our own shell through those
 measurements (window, lamp and trim positions come from the nearest reference surface); `tools/air_profile.py` measures fuselage
 profiles. No reference mesh is shipped. Thanks to the authors (Sketchfab):
-- Porsche 911 GT3 R (2023) by Ddiaz Design, CC BY-NC-SA 4.0 — proportions for the GT3 skin
 - F-104 Starfighter by Mikhail_Zelenov, CC BY 4.0 — F-104 fuselage profile
 - F/A-18E with AGM-84D Harpoon by Jeyhun1985, CC BY 4.0 — F/A-18 fuselage profile
+
+The Porsche uses simplified reference parts: body panels, cabin, roll cage, lamps and wheels. Changes: scaled to the road car, recoloured,
+badges and lettering removed, split into parts. The flat-six, gearbox, cooling, fuel, electrics, brakes and exhaust are original work.
+The licence is **non-commercial, share-alike**: `public/models/cars/gt3.glb` is also CC BY-NC-SA 4.0. Remove or replace that file before any
+commercial use of this app (paid access, adverts, sponsorship).
+
+- [2023 Porsche 911 GT3 R Rennsport](https://sketchfab.com/ddiaz-design) by Ddiaz Design, CC BY-NC-SA 4.0
+
+Build it with `python3 tools/vy/gt3.py <reference folder> public/models/cars/gt3.glb`.
 
 The Trophy Truck uses simplified reference parts, as its CC BY 4.0 licence allows with credit: body, tube chassis, cockpit, suspension
 arms and wheels. Changes: re-scaled, un-mirrored, recoloured, text and logos removed, split into parts. Its V8, dry sump, coolers,
@@ -49,9 +57,9 @@ underbody are original work (`tools/vy/bay.py`).
 - Holden Adventra LX6 (VZ, 2005) by [Nieve5677](https://sketchfab.com/iori308408), CC BY 4.0
 
 Build it with `python3 tools/vy/build.py <reference folder> public/models/cars/vy.glb` (needs g++, numpy, scipy). Do not run
-`car_skin.py` for `vy` or `tt`: it would write the old skins over these models.
+`car_skin.py` for `gt3`, `vy` or `tt`: it would write the old skins over these models.
 
-### Vehicle systems (Holden and Trophy Truck)
+### Vehicle systems (all three vehicles)
 
 `tools/src/systems.js` simulates the engine bay part by part at 100 Hz: cooling, oil, air, fuel, ignition, electrics, ECU with OBD-II
 codes, gearbox fluid, brakes and steering assist. `tools/src/detail3d.js` moves, bends, tears off and breaks the modelled parts with
@@ -59,10 +67,7 @@ the soft body, and `tools/src/sysui.js` draws the engine bay panel, camera, stea
 strain across a part, gaps that close, hoses that stretch. A healthy car drives exactly as its engine map says. Rates and limits are
 engineering estimates, not manufacturer data. To add a car, give it an entry in `SYSDEF` (parts and constants) and `DETAILS`, and a GLB with matching part names.
 
-The GT3 body also gets a Blender pass (`tools/blender_carbody.py`): our lofted body is subdivided, laid on the
-reference's outer surface, smoothed and decimated to about 6,000 triangles; each face takes the colour of the reference
-surface above it, and colour edges are straightened before the decimation. The results live in `tools/blender_bodies/`
-and `car_skin.py` adds the window, lamp and fascia outlines on top.
+`car_skin.py` and `tools/blender_carbody.py` made the earlier low-poly bodies. The game no longer uses them for these three vehicles.
 
 `tools/aircraft_skin.py` runs the aircraft skin generator without Blender (same output as `tools/blender_aircraft.py`).
 
